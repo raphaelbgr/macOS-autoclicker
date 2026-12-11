@@ -15,9 +15,9 @@
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>macOS OCR AutoClicker</string>
+    <string>OCR AutoClicker</string>
     <key>CFBundleDisplayName</key>
-    <string>macOS OCR AutoClicker</string>
+    <string>OCR AutoClicker</string>
     <key>CFBundlePackageType</key>
     <string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
     <key>CFBundleShortVersionString</key>
@@ -29,18 +29,21 @@
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
     <key>NSHumanReadableCopyright</key>
-    <string>macOS OCR AutoClicker · Raphael BGR · github.com/raphaelbgr</string>
+    <string>OCR AutoClicker · Raphael BGR · github.com/raphaelbgr</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSSupportsAutomaticTermination</key>
     <false/>
     <key>NSSupportsSuddenTermination</key>
     <false/>
+    <!-- No network, no cryptography: skips the per-build export-compliance questions. -->
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
 
     <!-- Privacy usage descriptions (TCC prompts) -->
     <key>NSScreenCaptureDescription</key>
-    <string>macOS AutoClicker captures windows and screen regions to detect when to perform automated clicks.</string>
+    <string>OCR AutoClicker captures windows and screen regions to detect when to perform automated clicks.</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>macOS AutoClicker drives iPhone Mirroring menu commands (Home, App Switcher, Spotlight) via AppleScript when that target is selected.</string>
+    <string>OCR AutoClicker drives iPhone Mirroring menu commands (Home, App Switcher, Spotlight) via AppleScript when that target is selected.</string>
 </dict>
 </plist>

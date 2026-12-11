@@ -42,6 +42,41 @@ final class AppState: ObservableObject {
     /// alongside the ripple. Tracks `lastFiredPoint`'s lifetime.
     @Published var lastFiredLabel: String = ""
     @Published var status: String = "Idle"
+    /// Time of the last successful auto-save of the open project (D07/U30).
+    @Published var lastSavedAt: Date?
+    /// Transient "Deleted … — Undo" banner for timeline edits (U04).
+    @Published var undoBanner: UndoBanner?
+
+    /// What the single status display (header pill) shows.
+    enum StatusKind { case idle, running, matched, error }
+
+    /// A reversible timeline edit: the timeline as it was before the edit.
+    struct UndoBanner: Identifiable {
+        let id = UUID()
+        let message: String
+        let previous: Timeline
+    }
+
+    /// Derived from `status` + `automationRunning`; the one source for the pill.
+    var statusKind: StatusKind {
+        if status.hasPrefix("Error") || status.hasPrefix("Choose") || status.hasPrefix("Import failed")
+            || status.hasPrefix("Export failed") { return .error }
+        if automationRunning && status.hasPrefix("Matched") { return .matched }
+        return automationRunning ? .running : .idle
+    }
+
+    /// Text for the status pill: the full message for matches, errors and
+    /// idle notes ("Stopped", "Add at least one action first"); "Running"
+    /// while the loop is simply scanning.
+    var statusLabel: String {
+        switch statusKind {
+        case .running: return "Running"
+        default:       return status
+        }
+    }
+
+    private static let lastProjectKey = "lastOpenedProjectName"
+    private var undoToken: UUID?
 
     // MARK: - Engine
 
@@ -59,8 +94,27 @@ final class AppState: ObservableObject {
     let logger = AppLogger()
 
     init() {
-        UITestLaunchHooks.handleLaunchArguments()
+        do {
+            try AppPersistence.current.handleLaunchArguments()
+        } catch {
+            fatalError("Could not reset isolated UI-test storage: \(error)")
+        }
         loadProjectList()
+        // UI-test hook: a project with three actions (Gamma chains after
+        // Beta) so list management can be exercised without the editor.
+        if AppPersistence.current.isUITest,
+           ProcessInfo.processInfo.arguments.contains("-uitest-seed-timeline") {
+            let p = Project(name: "Seeded")
+            try? p.ensureExists()
+            let actions = [
+                ClickAction(x: 1, y: 1, label: "Alpha", matchTexts: "a"),
+                ClickAction(x: 2, y: 2, label: "Beta", matchTexts: "b"),
+                ClickAction(x: 3, y: 3, label: "Gamma", triggerType: .afterTrigger, afterIndex: 2),
+            ]
+            try? p.saveTimeline(Timeline(name: "Seeded", actions: actions))
+            try? p.saveSettings(ProjectSettings())
+            loadProjectList()
+        }
         if projects.isEmpty {
             // Seed a default project so the UI has something to show.
             let p = Project(name: "My First Project")
@@ -69,8 +123,10 @@ final class AppState: ObservableObject {
             try? p.saveSettings(ProjectSettings())
             projects = [p]
         }
-        if let first = projects.first {
-            selectProject(first.name)
+        // U29: reopen the project used last time, else the first one.
+        let last = AppPersistence.current.defaults.string(forKey: Self.lastProjectKey)
+        if let name = projects.first(where: { $0.name == last })?.name ?? projects.first?.name {
+            selectProject(name)
         }
         // Mirror logger entries into @Published for SwiftUI.
         // (We keep the AppLogger as the source of truth for file output.)
@@ -89,6 +145,9 @@ final class AppState: ObservableObject {
         // new project.
         if automationRunning { stopAutomation() }
         selectedProjectName = name
+        AppPersistence.current.defaults.set(name, forKey: Self.lastProjectKey)
+        undoBanner = nil
+        lastSavedAt = nil
         let p = Project(name: name)
         settings = p.loadSettings()
         timeline = p.loadTimeline() ?? Timeline(name: name)
@@ -189,16 +248,186 @@ final class AppState: ObservableObject {
         persist()
     }
 
-    func removeAction(at index: Int) {
-        _ = timeline.remove(at: index)
-        similarities.removeValue(forKey: index)
+    /// Rewrites every after-trigger reference through `map` (old 1-based
+    /// position -> new 1-based position).
+    private func remapAfterIndexes(_ map: (Int) -> Int) {
+        for i in timeline.actions.indices where timeline.actions[i].triggerType == .afterTrigger {
+            timeline.actions[i].afterIndex = map(timeline.actions[i].afterIndex)
+        }
+    }
+
+    /// Structural edits invalidate the engine's index-based snapshot, so a
+    /// running loop is stopped first (it would keep firing the old list).
+    private func prepareStructuralEdit() {
+        guard automationRunning else { return }
+        stopAutomation()
+        status = "Stopped — timeline changed"
+    }
+
+    private func showUndo(_ message: String, previous: Timeline) {
+        let banner = UndoBanner(message: message, previous: previous)
+        undoBanner = banner
+        undoToken = banner.id
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            if self?.undoToken == banner.id { self?.undoBanner = nil }
+        }
+    }
+
+    func undoLastTimelineEdit() {
+        guard let banner = undoBanner else { return }
+        prepareStructuralEdit()
+        timeline = banner.previous
+        similarities.removeAll()
+        lastFiredIndex = nil
+        undoBanner = nil
         persist()
     }
 
-    func moveAction(from source: Int, to dest: Int) {
-        // SwiftUI List.onMove gives indices in the new ordering; just trust
-        // the timeline ordering and re-save.
+    func removeAction(at index: Int) {
+        removeActions(at: [index])
+    }
+
+    /// Deletes actions (indices in the current timeline) and repairs
+    /// after-trigger chains: a follower of a deleted chained action is
+    /// re-parented to that action's own parent; a follower of a deleted
+    /// recognition action has no parent left, so it becomes a disabled
+    /// recognition action the user can fix.
+    func removeActions(at indices: [Int]) {
+        let valid = Set(indices.filter { timeline.actions.indices.contains($0) })
+        guard !valid.isEmpty else { return }
+        let before = timeline
+        prepareStructuralEdit()
+        var orphaned = 0
+        for index in valid.sorted(by: >) {
+            let removed = timeline.actions[index]
+            let position = index + 1  // 1-based
+            for i in timeline.actions.indices where i != index
+                && timeline.actions[i].triggerType == .afterTrigger
+                && timeline.actions[i].afterIndex == position {
+                if removed.triggerType == .afterTrigger {
+                    timeline.actions[i].afterIndex = removed.afterIndex
+                } else {
+                    timeline.actions[i].triggerType = .recognition
+                    timeline.actions[i].enabled = false
+                    orphaned += 1
+                }
+            }
+            _ = timeline.remove(at: index)
+            remapAfterIndexes { $0 > position ? $0 - 1 : $0 }
+        }
+        similarities.removeAll()
+        lastFiredIndex = nil
         persist()
+        let what = valid.count == 1 ? "Deleted action" : "Deleted \(valid.count) actions"
+        if orphaned > 0 { status = "\(orphaned) chained action(s) lost their trigger and were disabled" }
+        showUndo(what, previous: before)
+    }
+
+    /// `newOrder[newPosition] = oldIndex`; applies the permutation and
+    /// remaps after-trigger references so chains still point at the same
+    /// actions.
+    func reorderActions(newOrder: [Int]) {
+        guard newOrder.count == timeline.actions.count,
+              Set(newOrder) == Set(timeline.actions.indices),
+              newOrder != Array(timeline.actions.indices) else { return }
+        let before = timeline
+        prepareStructuralEdit()
+        var newPositionOfOld = [Int](repeating: 0, count: newOrder.count)
+        for (newPos, old) in newOrder.enumerated() { newPositionOfOld[old] = newPos }
+        let reordered = newOrder.map { timeline.actions[$0] }
+        timeline.actions = reordered
+        remapAfterIndexes { old in
+            newPositionOfOld.indices.contains(old - 1) ? newPositionOfOld[old - 1] + 1 : old
+        }
+        similarities.removeAll()
+        lastFiredIndex = nil
+        persist()
+        showUndo("Moved action", previous: before)
+    }
+
+    /// List.onMove entry point (source offsets / destination in the old order).
+    func moveActions(fromOffsets source: IndexSet, toOffset destination: Int) {
+        var order = Array(timeline.actions.indices)
+        order.move(fromOffsets: source, toOffset: destination)
+        reorderActions(newOrder: order)
+    }
+
+    /// U16: copy an action directly below the original.
+    func duplicateAction(at index: Int) {
+        guard timeline.actions.indices.contains(index) else { return }
+        let before = timeline
+        prepareStructuralEdit()
+        var copy = timeline.actions[index]
+        copy.id = UUID()
+        copy.label = copy.label.isEmpty ? "" : "\(copy.label) copy"
+        let insertPosition = index + 2  // 1-based position the copy takes
+        remapAfterIndexes { $0 >= insertPosition ? $0 + 1 : $0 }
+        if copy.triggerType == .afterTrigger, copy.afterIndex >= insertPosition { copy.afterIndex += 1 }
+        timeline.actions.insert(copy, at: index + 1)
+        similarities.removeAll()
+        lastFiredIndex = nil
+        persist()
+        showUndo("Duplicated action", previous: before)
+    }
+
+    // MARK: - Project rename (D04/U16)
+
+    /// Validates a project name; returns a user-facing problem or nil.
+    func renameProblem(for newName: String, from oldName: String) -> String? {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.isEmpty { return "Enter a name." }
+        if name.count > 80 { return "Use 80 characters or fewer." }
+        if name.contains("/") || name.contains(":") || name.hasPrefix(".") {
+            return "Names can't contain / or : or start with a dot."
+        }
+        if name != oldName,
+           projects.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame && $0.name != oldName }) {
+            return "A project with this name already exists."
+        }
+        return nil
+    }
+
+    /// Renames the project folder on disk and the timeline's own name.
+    @discardableResult
+    func renameProject(_ oldName: String, to newName: String) -> String? {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let problem = renameProblem(for: name, from: oldName) { return problem }
+        if name == oldName { return nil }
+        if automationRunning && selectedProjectName == oldName { stopAutomation() }
+        let from = Project(name: oldName).directory
+        let to = Project(name: name).directory
+        do {
+            if oldName.caseInsensitiveCompare(name) == .orderedSame {
+                // Case-only change on a case-insensitive volume: hop via a temp name.
+                let hop = from.deletingLastPathComponent().appendingPathComponent(".rename-\(UUID().uuidString)")
+                try FileManager.default.moveItem(at: from, to: hop)
+                try FileManager.default.moveItem(at: hop, to: to)
+            } else {
+                try FileManager.default.moveItem(at: from, to: to)
+            }
+        } catch {
+            logger.error("Rename failed: \(error.localizedDescription)")
+            return "Couldn't rename: \(error.localizedDescription)"
+        }
+        let renamed = Project(name: name)
+        if var t = renamed.loadTimeline() {
+            t.name = name
+            try? renamed.saveTimeline(t)
+        }
+        loadProjectList()
+        if selectedProjectName == oldName { selectProject(name) }
+        logger.info("Renamed project \"\(oldName)\" to \"\(name)\"")
+        return nil
+    }
+
+    func clearLog() {
+        logger.clear()
+        logEntries = []
+    }
+
+    func moveAction(from source: Int, to dest: Int) {
+        moveActions(fromOffsets: IndexSet(integer: source), toOffset: dest)
     }
 
     func setSettings(_ newSettings: ProjectSettings) {
@@ -209,20 +438,17 @@ final class AppState: ObservableObject {
     private func persist() {
         guard let name = selectedProjectName else { return }
         let p = Project(name: name)
-        try? p.saveTimeline(timeline)
+        if (try? p.saveTimeline(timeline)) != nil { lastSavedAt = Date() }
     }
 
     private func persistSettings() {
         guard let name = selectedProjectName else { return }
         let p = Project(name: name)
-        try? p.saveSettings(settings)
+        if (try? p.saveSettings(settings)) != nil { lastSavedAt = Date() }
     }
 
     private func logsDirectory() -> URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        let dir = base.appendingPathComponent("macOS-autoclicker", isDirectory: true)
-            .appendingPathComponent("logs", isDirectory: true)
+        let dir = AppPersistence.current.logsDirectory
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
@@ -233,6 +459,10 @@ final class AppState: ObservableObject {
         guard let name = selectedProjectName else { return }
         guard !timeline.actions.isEmpty else {
             status = "Add at least one action first"
+            return
+        }
+        if settings.target.isUnconfigured {
+            status = "Choose a window to capture first"  // U25: no silent auto-pick
             return
         }
         let project = Project(name: name)
@@ -308,7 +538,12 @@ final class AppState: ObservableObject {
             automationRunning = false
             switch reason {
             case .userStopped:  status = "Stopped"
-            case .completed:    status = "Completed"
+            case .completed:
+                // The engine sends its run summary as a .status just before;
+                // keep it, falling back to "Completed" for a bare scan line.
+                if status.hasPrefix("Matched") || status.hasPrefix("Starting") || status == "Idle" {
+                    status = "Completed"
+                }
             case .error(let e): status = "Error: \(e)"
             }
         case .log(let entry):
@@ -328,44 +563,5 @@ final class AppState: ObservableObject {
             out[i] = cg
         }
         return out
-    }
-}
-
-/// Launch-argument hooks consumed by the XCUITest target. Outside the test
-/// runner these arguments are never present, so this is a no-op in production.
-enum UITestLaunchHooks {
-    static func handleLaunchArguments() {
-        let args = ProcessInfo.processInfo.arguments
-        // -uitest-onboarding-test: used only by the onboarding UI test. Resets
-        // persistence and leaves the onboarding flag UNSET so the overlay renders,
-        // even when -uitest-skip-onboarding is also present. The onboarding test's
-        // exact launch-argument set was tuned empirically for reliable window
-        // creation under XCUITest.
-        let isOnboardingTest = args.contains("-uitest-onboarding-test")
-        if args.contains("-uitest-reset") || isOnboardingTest {
-            wipePersistence()
-        }
-        // Apply AFTER the wipe so the flag survives a reset.
-        if args.contains("-uitest-skip-onboarding") && !isOnboardingTest {
-            UserDefaults.standard.set(true, forKey: "hasCompletedPermissionOnboarding")
-        }
-    }
-
-    private static func wipePersistence() {
-        // Remove only app-level keys, not the entire UserDefaults domain.
-        // This preserves NSWindow frame/restoration keys that SwiftUI's
-        // WindowGroup relies on for reliable window creation.
-        let defaults = UserDefaults.standard
-        let appKeys = [
-            "hasCompletedPermissionOnboarding"
-        ]
-        for key in appKeys {
-            defaults.removeObject(forKey: key)
-        }
-        let fm = FileManager.default
-        if let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
-            let root = base.appendingPathComponent("macOS-autoclicker", isDirectory: true)
-            try? fm.removeItem(at: root)
-        }
     }
 }

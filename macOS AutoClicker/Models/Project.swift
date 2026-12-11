@@ -23,12 +23,12 @@ import AppKit
 import CoreGraphics
 
 enum ProjectStore {
+    /// Test hook: when set, projects live here instead of the app's store.
+    nonisolated(unsafe) static var rootOverride: URL?
+
     /// Root directory for all project data.
     static var root: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        let dir = base.appendingPathComponent("macOS-autoclicker", isDirectory: true)
-            .appendingPathComponent("projects", isDirectory: true)
+        let dir = rootOverride ?? AppPersistence.current.projectsDirectory
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
@@ -151,13 +151,13 @@ struct Project: Identifiable, Hashable, Sendable {
     static func importFrom(folder: URL, as name: String? = nil) throws -> Project {
         let projName = name ?? folder.lastPathComponent
         let project = Project(name: projName)
-        try project.ensureExists()
 
         // timeline.json (required)
         let srcTimeline = folder.appendingPathComponent("timeline.json")
         guard FileManager.default.fileExists(atPath: srcTimeline.path) else {
             throw ProjectError.missingTimeline
         }
+        try project.ensureExists()
         try? FileManager.default.removeItem(at: project.timelinePath)
         try FileManager.default.copyItem(at: srcTimeline, to: project.timelinePath)
 

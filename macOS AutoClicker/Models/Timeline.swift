@@ -70,6 +70,11 @@ struct Timeline: Codable, Hashable, Sendable {
         actions.filter { $0.triggerType == .recognition }
     }
 
+    /// Enabled-or-not actions that fire on a fixed schedule.
+    var intervalActions: [ClickAction] {
+        actions.filter { $0.triggerType == .interval }
+    }
+
     var totalDurationMs: Int {
         actions.reduce(0) { $0 + $1.delayMs + $1.durationMs }
     }

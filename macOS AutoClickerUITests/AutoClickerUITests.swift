@@ -4,7 +4,7 @@
 //
 //  XCUITest smoke suite covering the main user flows. The app honors two
 //  launch arguments:
-//    -uitest-reset            wipes persistence (UserDefaults + on-disk projects)
+//    -uitest-reset            resets isolated test preferences and files
 //    -uitest-skip-onboarding  marks the permission onboarding sheet as seen
 //
 
@@ -17,6 +17,7 @@ final class AutoClickerUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
+        isolateStorage(for: app)
         app.launchArguments = ["-uitest-reset", "-uitest-skip-onboarding", "-ApplePersistenceIgnoreState", "YES"]
     }
 
@@ -28,6 +29,25 @@ final class AutoClickerUITests: XCTestCase {
                       "Main window should exist within 10s of launch")
     }
 
+    func testLaunchWritesProjectsAndLogsToIsolatedStorage() throws {
+        app.launch()
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 10))
+        let storage = AppPersistence(arguments: app.launchArguments, environment: app.launchEnvironment)
+        let timeline = storage.projectsDirectory.appendingPathComponent("My First Project/timeline.json")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: timeline.path),
+                      "The app should seed its project at \(timeline.path)")
+        // Logging is lazy: creating a project emits the first entry.
+        app.activate()
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertTrue(app.staticTexts["Untitled"].firstMatch.waitForExistence(timeout: 5))
+        let logWritten = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let logs = (try? FileManager.default.contentsOfDirectory(atPath: storage.logsDirectory.path)) ?? []
+            return logs.contains { $0.hasSuffix(".log") }
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [logWritten], timeout: 5), .completed,
+                       "The app should write logs in this test's temporary store")
+    }
+
     // MARK: - b. Onboarding sheet (launched WITHOUT the skip flag)
 
     func testPermissionOnboardingSheetSkipDismisses() throws {
@@ -35,8 +55,8 @@ final class AutoClickerUITests: XCTestCase {
         // resets persistence and forces onboarding on (leaving the flag unset even
         // though -uitest-skip-onboarding is present). This exact argument set was
         // tuned empirically for reliable window creation under XCUITest; the
-        // load-bearing fix is that wipePersistence() no longer clears the NSWindow
-        // restoration keys (see AppState.UITestLaunchHooks).
+        // load-bearing fix is that the reset preserves NSWindow restoration
+        // keys (see AppPersistence.handleLaunchArguments).
         app.launchArguments = [
             "-uitest-onboarding-test", "-uitest-skip-onboarding",
             "-ApplePersistenceIgnoreState", "YES"
@@ -56,7 +76,7 @@ final class AutoClickerUITests: XCTestCase {
 
     func testSidebarShowsDefaultProjectRow() throws {
         app.launch()
-        let row = app.buttons["sidebarProjectRow"]
+        let row = app.descendants(matching: .any)["sidebarProjectRow"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10),
                       "Default 'My First Project' sidebar row should exist")
         row.click()
@@ -90,15 +110,15 @@ final class AutoClickerUITests: XCTestCase {
                       "Add Action control should exist")
         addBtn.click()
 
-        // Sheet should expose Trigger / Threshold / Delay / Reference / OCR / Click.
+        // Sheet should expose Trigger / match strictness / Delay / Screenshot / Click.
         XCTAssertTrue(app.staticTexts["Trigger"].waitForExistence(timeout: 5),
                       "Trigger section should be visible")
-        XCTAssertTrue(app.staticTexts["Threshold"].waitForExistence(timeout: 5),
-                      "Threshold field should be visible")
-        XCTAssertTrue(app.staticTexts["Delay before click"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts["How exact must it look?"].waitForExistence(timeout: 5),
+                      "Match-strictness field should be visible")
+        XCTAssertTrue(app.staticTexts["Delay before action"].waitForExistence(timeout: 5),
                       "Delay field should be visible")
-        XCTAssertTrue(app.staticTexts["Reference screenshot"].waitForExistence(timeout: 5),
-                      "Reference screenshot section should be visible")
+        XCTAssertTrue(app.staticTexts["Screenshot to look for"].waitForExistence(timeout: 5),
+                      "Screenshot section should be visible")
         XCTAssertTrue(app.staticTexts["Click"].waitForExistence(timeout: 5),
                       "Click section should be visible")
 
@@ -108,6 +128,150 @@ final class AutoClickerUITests: XCTestCase {
 
         let sheetClosed = app.staticTexts["Trigger"].waitForNonExistence(timeout: 5)
         XCTAssertTrue(sheetClosed, "Add Action sheet should close on Cancel")
+    }
+
+    // MARK: - g. Timeline management (delete / reorder / duplicate) and project rename
+
+    /// Launches with the `-uitest-seed-timeline` hook: one project, "Seeded",
+    /// with three actions (Gamma chains after Beta). Returns its folder.
+    private func launchWithSeededProject() throws -> URL {
+        // `-ApplePersistenceIgnoreState YES` goes FIRST: NSUserDefaults reads
+        // "-key value" pairs, so with an odd number of "-uitest-*" flags before
+        // it the pairing shifts, the setting is lost and no window is restored.
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES",
+                               "-uitest-reset", "-uitest-skip-onboarding", "-uitest-seed-timeline"]
+        app.launch()
+        let storage = AppPersistence(arguments: app.launchArguments, environment: app.launchEnvironment)
+        let dir = storage.projectsDirectory.appendingPathComponent("Seeded", isDirectory: true)
+        XCTAssertTrue(app.staticTexts["Beta"].firstMatch.waitForExistence(timeout: 10),
+                      "Seeded actions should be listed")
+        return dir
+    }
+
+    private func savedLabels(_ dir: URL) throws -> [String] {
+        let data = try Data(contentsOf: dir.appendingPathComponent("timeline.json"))
+        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return (json?["actions"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }
+    }
+
+    private func savedAfterIndex(_ dir: URL, label: String) throws -> Int? {
+        let data = try Data(contentsOf: dir.appendingPathComponent("timeline.json"))
+        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let action = (json?["actions"] as? [[String: Any]])?.first { $0["label"] as? String == label }
+        return action?["after_index"] as? Int
+    }
+
+    func testDeleteKeyRemovesSelectedActionAndUndoRestoresIt() throws {
+        let dir = try launchWithSeededProject()
+        app.activate()
+        app.staticTexts["Alpha"].firstMatch.click()
+        app.typeKey(.delete, modifierFlags: [])
+        XCTAssertTrue(app.staticTexts["Alpha"].firstMatch.waitForNonExistence(timeout: 5),
+                      "Delete key should remove the selected action")
+        XCTAssertEqual(try savedLabels(dir), ["Beta", "Gamma"], "Deletion should be persisted")
+        XCTAssertEqual(try savedAfterIndex(dir, label: "Gamma"), 1,
+                       "Gamma's chain must now point at Beta's new position")
+        let undo = app.descendants(matching: .any)["undoTimelineEditButton"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "An Undo button should be offered")
+        undo.click()
+        XCTAssertTrue(app.staticTexts["Alpha"].firstMatch.waitForExistence(timeout: 5),
+                      "Undo should bring the action back")
+        XCTAssertEqual(try savedLabels(dir), ["Alpha", "Beta", "Gamma"])
+    }
+
+    func testContextMenuDeleteDuplicateAndReorderKeepChains() throws {
+        let dir = try launchWithSeededProject()
+        app.activate()
+
+        // Move Beta up: order becomes Beta, Alpha, Gamma; Gamma (after Beta) now follows #1.
+        app.staticTexts["Beta"].firstMatch.rightClick()
+        app.menuItems["Move Up"].firstMatch.click()
+        XCTAssertTrue(waitUntil { (try? self.savedLabels(dir)) == ["Beta", "Alpha", "Gamma"] },
+                      "Move Up should reorder and persist")
+        XCTAssertEqual(try savedAfterIndex(dir, label: "Gamma"), 1,
+                       "Reordering must remap after-trigger references")
+
+        // Duplicate Beta (now first): copy lands at position 2, Gamma still follows the original.
+        app.staticTexts["Beta"].firstMatch.rightClick()
+        app.menuItems["Duplicate"].firstMatch.click()
+        XCTAssertTrue(waitUntil { (try? self.savedLabels(dir)) == ["Beta", "Beta copy", "Alpha", "Gamma"] },
+                      "Duplicate should insert a copy directly below")
+        XCTAssertEqual(try savedAfterIndex(dir, label: "Gamma"), 1)
+
+        // Delete via context menu.
+        app.staticTexts["Beta copy"].firstMatch.rightClick()
+        app.menuItems["Delete Action"].firstMatch.click()
+        XCTAssertTrue(waitUntil { (try? self.savedLabels(dir)) == ["Beta", "Alpha", "Gamma"] },
+                      "Context-menu Delete should remove the action")
+    }
+
+    func testRenameProjectFromContextMenuMovesFolderAndValidates() throws {
+        let dir = try launchWithSeededProject()
+        app.activate()
+        let row = app.descendants(matching: .any)["sidebarProjectRow"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.rightClick()
+        app.menuItems["Rename…"].firstMatch.click()
+        let field = app.textFields["renameProjectField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Rename sheet should open")
+        let confirm = app.buttons["renameProjectConfirm"]
+        field.doubleClick()
+        app.typeKey("a", modifierFlags: .command)
+        app.typeKey(.delete, modifierFlags: [])
+        XCTAssertFalse(confirm.isEnabled, "An empty name must not be accepted")
+        field.typeText("Renamed Project")
+        // XCUI key synthesis occasionally drops a character; assert on what was actually typed.
+        let typed = (field.value as? String) ?? ""
+        XCTAssertTrue(typed.hasPrefix("Rename"), "Typed name should be in the field, got \(typed)")
+        XCTAssertTrue(confirm.isEnabled)
+        confirm.click()
+        XCTAssertTrue(waitUntil { self.app.staticTexts["headerProjectTitle"].value as? String == typed },
+                      "Header should show the new name")
+        let renamed = dir.deletingLastPathComponent().appendingPathComponent("\(typed)/timeline.json")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: renamed.path), "Folder should be renamed on disk")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: dir.path), "Old folder should be gone")
+    }
+
+    func testEmptyTimelineShowsSingleAddFirstActionButton() throws {
+        app.launch()
+        let first = app.buttons["addFirstActionButton"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "Empty state should offer one clear button")
+        XCTAssertEqual(app.buttons.matching(identifier: "addActionButton").count, 1,
+                       "addActionButton must be unique (toolbar only)")
+        first.click()
+        XCTAssertTrue(app.staticTexts["Trigger"].waitForExistence(timeout: 5), "Button should open the editor")
+    }
+
+    func testProjectOptionsPopoverPersistsStopLimit() throws {
+        app.launch()
+        let storage = AppPersistence(arguments: app.launchArguments, environment: app.launchEnvironment)
+        let settings = storage.projectsDirectory.appendingPathComponent("My First Project/settings.json")
+        let options = app.buttons["projectOptionsButton"]
+        XCTAssertTrue(options.waitForExistence(timeout: 10))
+        options.click()
+        let toggle = app.checkBoxes["stopAfterFiresToggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "Stop-after-clicks toggle should be in the options popover")
+        toggle.click()
+        XCTAssertTrue(waitUntil {
+            ((try? String(contentsOf: settings, encoding: .utf8)) ?? "").contains("stop_after_fires")
+        }, "Enabling the limit should be written to settings.json")
+    }
+
+    func testNewProjectAsksForWindowChoice() throws {
+        app.launch()
+        app.activate()
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertTrue(app.staticTexts["No window chosen yet — pick the one to watch before pressing Start."]
+            .waitForExistence(timeout: 10), "A new project should prompt for a window")
+    }
+
+    private func waitUntil(timeout: TimeInterval = 5, _ condition: () -> Bool) -> Bool {
+        let start = Date()
+        while Date().timeIntervalSince(start) < timeout {
+            if condition() { return true }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        return condition()
     }
 
     // MARK: - f. Start/Stop control (existence only — no run)

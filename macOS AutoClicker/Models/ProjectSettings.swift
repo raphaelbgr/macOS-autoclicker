@@ -19,12 +19,24 @@ struct ProjectSettings: Codable, Hashable, Sendable {
     /// "Ghost click" mode: snap cursor to target, click, restore.
     var backgroundClick: Bool = false
     /// What this project targets. Replaces the old `target_app` string.
-    var target: TargetSpec = .iphoneMirroring
+    var target: TargetSpec = ProjectSettings.defaultTarget
     /// Visual match method. SSIM is the default — it's the pixel-exact algorithm
     /// the Python app used (scikit-image structural_similarity), so imported
     /// projects and their 0.85 thresholds behave the same. featurePrint (Vision
     /// semantic embedding) is the optional, shift-tolerant alternative.
     var matchMethod: MatchMethod = .ssim
+    /// Pause after a recognition fire, in ms. Individual actions may override it.
+    /// Interval triggers never use it.
+    var cooldownMs: Int = ProjectSettings.defaultCooldownMs
+    /// Stop (reason `.completed`) after this many trigger fires. nil = never.
+    /// A chain of after-trigger followers counts as ONE fire; skipped clicks do not count.
+    var stopAfterFires: Int? = nil
+    /// Stop (reason `.completed`) this many seconds after start. nil = never.
+    var stopAfterSeconds: Int? = nil
+
+    static let defaultCooldownMs = 1000
+    /// New projects start with an (unchosen) window target; old files keep whatever they stored.
+    static let defaultTarget: TargetSpec = .window(owner: "", windowID: 0)
 
     /// Compatibility bridge: the old Python app wrote `target_app` as a
     /// composite `"windowID::owner::windowName"` string. We translate it
@@ -37,6 +49,9 @@ struct ProjectSettings: Codable, Hashable, Sendable {
         case targetApp         = "target_app"  // legacy
         case target
         case matchMethod       = "match_method"
+        case cooldownMs        = "cooldown_ms"
+        case stopAfterFires    = "stop_after_fires"
+        case stopAfterSeconds  = "stop_after_seconds"
     }
 
     init() {}
@@ -44,7 +59,7 @@ struct ProjectSettings: Codable, Hashable, Sendable {
         threshold: Double = 0.85,
         monitorIntervalMs: Int = 500,
         backgroundClick: Bool = false,
-        target: TargetSpec = .iphoneMirroring,
+        target: TargetSpec = ProjectSettings.defaultTarget,
         matchMethod: MatchMethod = .ssim
     ) {
         self.threshold = threshold
@@ -60,6 +75,9 @@ struct ProjectSettings: Codable, Hashable, Sendable {
         monitorIntervalMs = try c.decodeIfPresent(Int.self, forKey: .monitorIntervalMs) ?? 500
         backgroundClick = try c.decodeIfPresent(Bool.self, forKey: .backgroundClick) ?? false
         matchMethod = try c.decodeIfPresent(MatchMethod.self, forKey: .matchMethod) ?? .ssim
+        cooldownMs = try c.decodeIfPresent(Int.self, forKey: .cooldownMs) ?? Self.defaultCooldownMs
+        stopAfterFires = try c.decodeIfPresent(Int.self, forKey: .stopAfterFires)
+        stopAfterSeconds = try c.decodeIfPresent(Int.self, forKey: .stopAfterSeconds)
 
         if let typed = try c.decodeIfPresent(TargetSpec.self, forKey: .target) {
             target = typed
@@ -77,6 +95,9 @@ struct ProjectSettings: Codable, Hashable, Sendable {
         try c.encode(backgroundClick, forKey: .backgroundClick)
         try c.encode(matchMethod, forKey: .matchMethod)
         try c.encode(target, forKey: .target)
+        if cooldownMs != Self.defaultCooldownMs { try c.encode(cooldownMs, forKey: .cooldownMs) }
+        if let stopAfterFires   { try c.encode(stopAfterFires,   forKey: .stopAfterFires) }
+        if let stopAfterSeconds { try c.encode(stopAfterSeconds, forKey: .stopAfterSeconds) }
         // We no longer write the legacy `target_app` string on save.
     }
 

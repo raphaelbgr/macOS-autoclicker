@@ -11,7 +11,15 @@ database behind System Settings → Privacy & Security):
 ## In-app onboarding behavior
 
 - Polls the **live** grant state every 2 s (and on app re-activation) — no cached values.
-- If either permission is missing, the onboarding overlay re-surfaces automatically.
+- If either permission is missing, the onboarding overlay re-surfaces automatically
+  (not after **Skip for now**: that is honoured for the rest of the session).
+- The card never grows taller than the window: the content scrolls and **Skip for now** /
+  **Continue** stay pinned. The `.app` file name is always shown on its own line above the path.
+- After you open the Screen Recording pane and the grant is still not effective, the
+  row shows **Restart to finish** (macOS applies Screen Recording on the next launch).
+- With the iPhone Mirroring target selected, an **Automation** row covers the Apple Events
+  permission for System Events.
+- States the global start/stop hotkey (default **⌃⌥⌘S**, rebindable in Settings → Hotkey).
 - Shows the app's **exact bundle path** with Reveal-in-Finder / Copy Path buttons and
   numbered steps for the manual add: System Settings list → **+** → **⌘⇧G** → paste →
   Open → switch ON.

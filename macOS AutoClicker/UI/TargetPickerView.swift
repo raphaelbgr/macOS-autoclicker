@@ -8,6 +8,7 @@
 
 import SwiftUI
 import CoreGraphics
+import AppKit
 
 struct TargetPickerView: View {
     @ObservedObject var appState: AppState
@@ -15,29 +16,45 @@ struct TargetPickerView: View {
     @State private var pickingRegion = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.s) {
+            // D29: segmented pickers on macOS render text only, so no icons.
             Picker("Target type", selection: selectedKindBinding) {
-                Label("iPhone Mirroring", systemImage: "iphone.radiowaves.left.and.right").tag(TargetKind.iphoneMirroring)
-                Label("Window", systemImage: "macwindow").tag(TargetKind.window)
-                Label("Region", systemImage: "rectangle.dashed").tag(TargetKind.region)
-                Label("Full Screen", systemImage: "display").tag(TargetKind.fullScreen)
+                Text("iPhone Mirroring").tag(TargetKind.iphoneMirroring)
+                Text("Window").tag(TargetKind.window)
+                Text("Region").tag(TargetKind.region)
+                Text("Full Screen").tag(TargetKind.fullScreen)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .accessibilityIdentifier("targetPicker")
             .help("What to capture: iPhone Mirroring locks to that window and unlocks iOS commands; Window tracks one app window; Region is a drawn rectangle; Full Screen grabs the whole display")
 
-            switch selectedKind {
-            case .iphoneMirroring:
-                Text("Locks to the iPhone Mirroring window when present. Unlocks Home / App Switcher / Spotlight / Open / Close app actions.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .help("Special mode: detects the iPhone Mirroring window automatically and enables the iOS-only app commands")
+            // D18: the detail row has a fixed height so the header never
+            // changes size when the segment changes.
+            detailRow
+                .frame(maxWidth: .infinity, minHeight: Self.detailHeight, maxHeight: Self.detailHeight, alignment: .topLeading)
+        }
+        .onAppear { refreshWindows() }
+    }
 
-            case .window:
+    /// Two caption lines or one control row.
+    private static let detailHeight = DesignTokens.Spacing.xl + DesignTokens.Spacing.s
+
+    @ViewBuilder
+    private var detailRow: some View {
+        switch selectedKind {
+        case .iphoneMirroring:
+            Text("Follows the iPhone Mirroring window. Enables the phone-only Open app and Close app actions.")
+                .font(.caption)
+                .foregroundStyle(DesignTokens.Text.secondary)
+                .lineLimit(2)
+                .help("Special mode: detects the iPhone Mirroring window automatically and enables the Open app / Close app actions")
+
+        case .window:
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                 HStack {
                     Picker("Window", selection: windowSelectionBinding) {
-                        Text("— Select a window —").tag(Optional<CapturedWindow>.none)
+                        Text("Choose a window…").tag(Optional<CapturedWindow>.none)
                         ForEach(filteredWindows) { w in
                             Text(displayName(w)).tag(Optional(w))
                         }
@@ -48,42 +65,63 @@ struct TargetPickerView: View {
                     } label: {
                         Image(systemName: "arrow.clockwise")
                     }
+                    .accessibilityLabel("Refresh Window List")
                     .help("Refresh window list")
                 }
+                if windowSelectionBinding.wrappedValue == nil {
+                    Text(appState.settings.target.isUnconfigured
+                         ? "No window chosen yet — pick the one to watch before pressing Start."
+                         : "That window isn't open right now — pick another or refresh the list.")
+                        .font(.caption)
+                        .foregroundStyle(DesignTokens.Text.secondary)
+                }
+            }
 
-            case .region:
+        case .region:
+            HStack(alignment: .top, spacing: DesignTokens.Spacing.m) {
                 Button {
-                    Task {
-                        pickingRegion = true
-                        let rect = await RegionPicker.pick()
-                        pickingRegion = false
-                        if let rect {
-                            setTarget(.region(rect))
-                        }
-                    }
+                    drawRegion()
                 } label: {
                     Label(pickingRegion ? "Drag on screen…" : "Draw Region", systemImage: "crop")
                 }
                 .buttonStyle(.bordered)
                 .disabled(pickingRegion)
+                .accessibilityIdentifier("drawRegionButton")
                 .help("Draw a rectangle over any part of the screen — only that area is captured each cycle")
-                if case .region(let r) = appState.settings.target {
-                    Text(formatRect(r))
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                        .help("The captured rectangle’s origin (top-left) and size in screen pixels")
-                }
-
-            case .fullScreen:
-                Picker("Display", selection: displaySelectionBinding) {
-                    ForEach(activeDisplays, id: \.self) { did in
-                        Text("Display \(did)").tag(did)
+                Group {
+                    if pickingRegion {
+                        Text("Drag over the area to capture, then release. Press Esc to cancel.")
+                    } else if case .region(let r) = appState.settings.target {
+                        Text(formatRect(r))
+                            .font(.caption.monospaced())
+                            .help("The captured rectangle’s origin (top-left) and size in screen pixels")
                     }
                 }
-                .help("Which display to grab in full — choose by its macOS display ID")
+                .font(.caption)
+                .foregroundStyle(DesignTokens.Text.secondary)
+                .lineLimit(2)
+            }
+
+        case .fullScreen:
+            Picker("Display", selection: displaySelectionBinding) {
+                ForEach(activeDisplays, id: \.self) { did in
+                    Text(displayName(did)).tag(did)
+                }
+            }
+            .help("Which display to capture in full")
+        }
+    }
+
+    /// U23: drawing is part of choosing Region — never a silent default.
+    private func drawRegion() {
+        Task {
+            pickingRegion = true
+            let rect = await RegionPicker.pick()
+            pickingRegion = false
+            if let rect {
+                setTarget(.region(rect))
             }
         }
-        .onAppear { refreshWindows() }
     }
 
     // MARK: - Helpers
@@ -103,16 +141,19 @@ struct TargetPickerView: View {
 
     private var selectedKindBinding: Binding<TargetKind> {
         Binding(
-            get: { selectedKind },
+            get: { pickingRegion ? .region : selectedKind },
             set: { newKind in
                 let newTarget: TargetSpec
                 switch newKind {
                 case .iphoneMirroring: newTarget = .iphoneMirroring
                 case .window:
-                    let first = filteredWindows.first
-                    newTarget = .window(owner: first?.ownerName ?? "", windowID: first?.windowID ?? 0)
+                    // U25: no auto-pick; the user chooses the window.
+                    newTarget = .window(owner: "", windowID: 0)
                 case .region:
-                    newTarget = .region(CGRect(x: 0, y: 0, width: 400, height: 400))
+                    // D18/U23: don't fake a rectangle — ask for one now. If
+                    // the user cancels, the previous target stays in force.
+                    if selectedKind != .region { drawRegion() }
+                    return
                 case .fullScreen:
                     newTarget = .fullScreen(CGMainDisplayID())
                 }
@@ -167,6 +208,15 @@ struct TargetPickerView: View {
 
     private func refreshWindows() {
         windows = ScreenCapture.listWindows()
+    }
+
+    /// U24: the display's localized name ("Built-in Retina Display").
+    private func displayName(_ id: CGDirectDisplayID) -> String {
+        let key = NSDeviceDescriptionKey("NSScreenNumber")
+        let screen = NSScreen.screens.first {
+            ($0.deviceDescription[key] as? NSNumber)?.uint32Value == id
+        }
+        return screen?.localizedName ?? "Display \(id)"
     }
 
     private func displayName(_ w: CapturedWindow) -> String {

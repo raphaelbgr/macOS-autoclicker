@@ -35,6 +35,17 @@ struct MatchResult: Sendable {
 
 enum ScreenRecognizer {
 
+    // MARK: - Match area
+
+    /// Crop `image` to the normalized `area` (proportional to ITS OWN size, so a
+    /// 1x reference and a 2x capture crop the same part). nil area, or a
+    /// failed crop, returns the image unchanged.
+    static func crop(_ image: CGImage, to area: MatchArea?) -> CGImage {
+        guard let area else { return image }
+        let rect = area.pixelRect(width: image.width, height: image.height)
+        return image.cropping(to: rect) ?? image
+    }
+
     // MARK: - FeaturePrint (Vision)
 
     /// Cache of reference image → VNFeaturePrintObservation, keyed by an
@@ -44,18 +55,18 @@ enum ScreenRecognizer {
     private static let featurePrintCache = FeaturePrintCache()
 
     private final class FeaturePrintCache: @unchecked Sendable {
-        private var store: [ObjectIdentifier: VNFeaturePrintObservation] = [:]
+        private var store: [UUID: VNFeaturePrintObservation] = [:]
         private let lock = NSLock()
 
-        func get(_ key: ObjectIdentifier) -> VNFeaturePrintObservation? {
+        func get(_ key: UUID) -> VNFeaturePrintObservation? {
             lock.lock(); defer { lock.unlock() }
             return store[key]
         }
-        func set(_ key: ObjectIdentifier, _ value: VNFeaturePrintObservation) {
+        func set(_ key: UUID, _ value: VNFeaturePrintObservation) {
             lock.lock(); defer { lock.unlock() }
             store[key] = value
         }
-        func remove(_ key: ObjectIdentifier) {
+        func remove(_ key: UUID) {
             lock.lock(); defer { lock.unlock() }
             store.removeValue(forKey: key)
         }
@@ -71,7 +82,7 @@ enum ScreenRecognizer {
         capture: CGImage,
         reference: CGImage,
         threshold: Double,
-        cacheKey: ObjectIdentifier
+        cacheKey: UUID
     ) -> MatchResult {
         // Reference: cached.
         let refObs = cachedOrCompute(reference, cacheKey: cacheKey)
@@ -98,7 +109,7 @@ enum ScreenRecognizer {
         )
     }
 
-    private static func cachedOrCompute(_ image: CGImage, cacheKey: ObjectIdentifier) -> VNFeaturePrintObservation? {
+    private static func cachedOrCompute(_ image: CGImage, cacheKey: UUID) -> VNFeaturePrintObservation? {
         if let cached = featurePrintCache.get(cacheKey) { return cached }
         let obs = computeFeaturePrint(image)
         if let obs { featurePrintCache.set(cacheKey, obs) }
@@ -106,7 +117,7 @@ enum ScreenRecognizer {
     }
 
     /// Clear a cache entry when its action changes/disappears.
-    static func invalidate(cacheKey: ObjectIdentifier) {
+    static func invalidate(cacheKey: UUID) {
         featurePrintCache.remove(cacheKey)
     }
 

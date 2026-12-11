@@ -7,6 +7,7 @@
 //  existing timeline.json files import without modification.
 //
 
+import CoreGraphics
 import Foundation
 
 /// Type of synthetic click to perform.
@@ -51,6 +52,36 @@ enum OpenMethod: String, Codable, Sendable {
 enum TriggerType: String, Codable, Sendable {
     case recognition   // screenshot/text match
     case afterTrigger  = "after_trigger"  // delay after another action
+    case interval      // fixed "every N ms" schedule; needs no screenshot or text
+}
+
+/// A sub-rectangle of the target frame, normalized 0...1 (origin top-left).
+/// When set on an action, the capture AND the reference are cropped to it
+/// before comparing, so a small button is not drowned out by the rest of a
+/// large window.
+struct MatchArea: Codable, Hashable, Sendable {
+    var x: Double
+    var y: Double
+    var width: Double
+    var height: Double
+
+    /// Same area forced inside the unit square.
+    var clamped: MatchArea {
+        let cx = min(max(x, 0), 1), cy = min(max(y, 0), 1)
+        return MatchArea(x: cx, y: cy,
+                         width: min(max(width, 0), 1 - cx),
+                         height: min(max(height, 0), 1 - cy))
+    }
+
+    /// Pixel rect inside an image of `width` x `height`; at least 1x1 and inside the image.
+    func pixelRect(width w: Int, height h: Int) -> CGRect {
+        let a = clamped
+        let px = min(Int((a.x * Double(w)).rounded()), max(w - 1, 0))
+        let py = min(Int((a.y * Double(h)).rounded()), max(h - 1, 0))
+        let pw = max(1, min(Int((a.width * Double(w)).rounded()), w - px))
+        let ph = max(1, min(Int((a.height * Double(h)).rounded()), h - py))
+        return CGRect(x: px, y: py, width: pw, height: ph)
+    }
 }
 
 /// A single click/app action and its match conditions.
@@ -92,6 +123,20 @@ struct ClickAction: Codable, Identifiable, Hashable, Sendable {
     // MARK: - Trigger
     var triggerType: TriggerType = .recognition
     var afterIndex: Int = 1  // 1-based; only used when triggerType == .afterTrigger
+    /// Period of an `.interval` trigger, in ms. Values below `minIntervalMs` run at the minimum.
+    var intervalMs: Int = ClickAction.defaultIntervalMs
+
+    // MARK: - Round-2 additions (all optional on disk)
+    /// Pause after this action fires from a recognition match, in ms. nil = the
+    /// project cooldown (`ProjectSettings.cooldownMs`, 1000 by default).
+    var cooldownMs: Int? = nil
+    /// Sub-rect of the target used for matching. nil = the whole frame.
+    var matchArea: MatchArea? = nil
+
+    static let defaultIntervalMs = 1000
+    /// Floor for an interval trigger, so a typo cannot run away.
+    static let minIntervalMs = 50
+    var effectiveIntervalMs: Int { max(Self.minIntervalMs, intervalMs) }
 
     // MARK: - Codable (matches Python schema exactly)
 
@@ -116,6 +161,9 @@ struct ClickAction: Codable, Identifiable, Hashable, Sendable {
         case postDelayMs     = "post_delay_ms"
         case triggerType     = "trigger_type"
         case afterIndex      = "after_index"
+        case intervalMs      = "interval_ms"
+        case cooldownMs      = "cooldown_ms"
+        case matchArea       = "match_area"
         // id never serialized
     }
 
@@ -141,7 +189,10 @@ struct ClickAction: Codable, Identifiable, Hashable, Sendable {
         appName: String = "",
         postDelayMs: Int = 0,
         triggerType: TriggerType = .recognition,
-        afterIndex: Int = 1
+        afterIndex: Int = 1,
+        intervalMs: Int = ClickAction.defaultIntervalMs,
+        cooldownMs: Int? = nil,
+        matchArea: MatchArea? = nil
     ) {
         self.delayMs = delayMs
         self.x = x; self.y = y
@@ -161,6 +212,9 @@ struct ClickAction: Codable, Identifiable, Hashable, Sendable {
         self.postDelayMs = postDelayMs
         self.triggerType = triggerType
         self.afterIndex = afterIndex
+        self.intervalMs = intervalMs
+        self.cooldownMs = cooldownMs
+        self.matchArea = matchArea
     }
 
     init(from decoder: Decoder) throws {
@@ -190,6 +244,9 @@ struct ClickAction: Codable, Identifiable, Hashable, Sendable {
         postDelayMs = try c.decodeIfPresent(Int.self, forKey: .postDelayMs) ?? 0
         triggerType = try c.decodeIfPresent(TriggerType.self, forKey: .triggerType) ?? .recognition
         afterIndex = try c.decodeIfPresent(Int.self, forKey: .afterIndex) ?? 1
+        intervalMs = try c.decodeIfPresent(Int.self, forKey: .intervalMs) ?? Self.defaultIntervalMs
+        cooldownMs = try c.decodeIfPresent(Int.self, forKey: .cooldownMs)
+        matchArea = try c.decodeIfPresent(MatchArea.self, forKey: .matchArea)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -228,6 +285,9 @@ struct ClickAction: Codable, Identifiable, Hashable, Sendable {
             try c.encode(triggerType, forKey: .triggerType)
             try c.encode(afterIndex,  forKey: .afterIndex)
         }
+        if triggerType == .interval { try c.encode(intervalMs, forKey: .intervalMs) }
+        if let cooldownMs { try c.encode(cooldownMs, forKey: .cooldownMs) }
+        if let matchArea  { try c.encode(matchArea,  forKey: .matchArea) }
     }
 
     /// True when this action contributes to recognition-based firing.

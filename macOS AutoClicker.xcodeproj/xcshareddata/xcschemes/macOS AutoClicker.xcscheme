@@ -29,6 +29,15 @@
       shouldUseLaunchSchemeArgsEnv = "YES"
       shouldAutocreateTestPlan = "YES">
       <Testables>
+         <TestableReference skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "CC600001"
+               BuildableName = "macOS AutoClickerTests.xctest"
+               BlueprintName = "macOS AutoClickerTests"
+               ReferencedContainer = "container:macOS AutoClicker.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
          <TestableReference
             skipped = "NO">
             <BuildableReference

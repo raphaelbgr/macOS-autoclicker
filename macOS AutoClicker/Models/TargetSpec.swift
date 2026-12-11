@@ -97,10 +97,16 @@ indirect enum TargetSpec: Codable, Hashable, Sendable {
     var displayName: String {
         switch self {
         case .iphoneMirroring:           return "iPhone Mirroring"
-        case .window(let owner, _):      return owner
+        case .window(let owner, _):      return owner.isEmpty ? "Window (not chosen yet)" : owner
         case .region:                    return "Screen Region"
         case .fullScreen:                return "Full Screen"
         }
+    }
+
+    /// A window target with no window chosen yet (the default for new projects).
+    var isUnconfigured: Bool {
+        if case .window(let owner, let id) = self { return owner.isEmpty && id == 0 }
+        return false
     }
 
     /// Whether this target enables the iOS app-lifecycle actions

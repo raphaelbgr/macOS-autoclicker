@@ -7,6 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		CC000001 /* AppPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC100001 /* AppPersistence.swift */; };
+		CC000002 /* AppPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC100001 /* AppPersistence.swift */; };
+		CC000003 /* AppPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC100002 /* AppPersistenceTests.swift */; };
+		CC000004 /* AppPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC100001 /* AppPersistence.swift */; };
+		CC000005 /* UITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC100003 /* UITestSupport.swift */; };
+		CC000006 /* ScreenshotTourTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC100004 /* ScreenshotTourTests.swift */; };
 		AA000001 /* MacOSAutoClickerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100001 /* MacOSAutoClickerApp.swift */; };
 		AA000002 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100002 /* AppState.swift */; };
 		AA000003 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100003 /* ContentView.swift */; };
@@ -38,9 +44,36 @@
 		AA000048 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100048 /* SettingsView.swift */; };
 		BB000001 /* AutoClickerUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB100001 /* AutoClickerUITests.swift */; };
 		BB000002 /* ActionEditorCombinationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB100002 /* ActionEditorCombinationTests.swift */; };
+		DD000001 /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD100001 /* TestSupport.swift */; };
+		DD000002 /* ModelCodecTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD100002 /* ModelCodecTests.swift */; };
+		DD000003 /* ProjectStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD100003 /* ProjectStoreTests.swift */; };
+		DD000004 /* RecognizerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD100004 /* RecognizerTests.swift */; };
+		DD000005 /* CoordinateMappingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD100005 /* CoordinateMappingTests.swift */; };
+		DD000006 /* EngineLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD100006 /* EngineLifecycleTests.swift */; };
+		EE000001 /* UsabilityModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE100001 /* UsabilityModelTests.swift */; };
+		EE000002 /* UsabilityEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE100002 /* UsabilityEngineTests.swift */; };
+		DD000007 /* EndToEndClickTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD100007 /* EndToEndClickTests.swift */; };
+		DD000008 /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100006 /* DesignTokens.swift */; };
+		DD000009 /* ClickAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100020 /* ClickAction.swift */; };
+		DD000010 /* TargetSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100021 /* TargetSpec.swift */; };
+		DD000011 /* Timeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100022 /* Timeline.swift */; };
+		DD000012 /* ProjectSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100023 /* ProjectSettings.swift */; };
+		DD000013 /* Project.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100024 /* Project.swift */; };
+		DD000014 /* LogEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100025 /* LogEntry.swift */; };
+		DD000015 /* ClickExecutor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100030 /* ClickExecutor.swift */; };
+		DD000016 /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100031 /* ScreenCapture.swift */; };
+		DD000017 /* ScreenRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100032 /* ScreenRecognizer.swift */; };
+		DD000018 /* OCRMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100033 /* OCRMatcher.swift */; };
+		DD000019 /* IPhoneMirroringController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100034 /* IPhoneMirroringController.swift */; };
+		DD000020 /* AutomationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100035 /* AutomationEngine.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		CC100001 /* AppPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPersistence.swift; sourceTree = "<group>"; };
+		CC100002 /* AppPersistenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPersistenceTests.swift; sourceTree = "<group>"; };
+		CC100003 /* UITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestSupport.swift; sourceTree = "<group>"; };
+		CC100004 /* ScreenshotTourTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTourTests.swift; sourceTree = "<group>"; };
+		CC200001 /* macOS AutoClickerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "macOS AutoClickerTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA100001 /* MacOSAutoClickerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacOSAutoClickerApp.swift; sourceTree = "<group>"; };
 		AA100002 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		AA100003 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -75,6 +108,15 @@
 		BB100001 /* AutoClickerUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoClickerUITests.swift; sourceTree = "<group>"; };
 		BB100002 /* ActionEditorCombinationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionEditorCombinationTests.swift; sourceTree = "<group>"; };
 		BB200001 /* macOS AutoClickerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "macOS AutoClickerUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		DD100001 /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
+		DD100002 /* ModelCodecTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelCodecTests.swift; sourceTree = "<group>"; };
+		DD100003 /* ProjectStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectStoreTests.swift; sourceTree = "<group>"; };
+		DD100004 /* RecognizerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecognizerTests.swift; sourceTree = "<group>"; };
+		DD100005 /* CoordinateMappingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinateMappingTests.swift; sourceTree = "<group>"; };
+		DD100006 /* EngineLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineLifecycleTests.swift; sourceTree = "<group>"; };
+		EE100001 /* UsabilityModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsabilityModelTests.swift; sourceTree = "<group>"; };
+		EE100002 /* UsabilityEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsabilityEngineTests.swift; sourceTree = "<group>"; };
+		DD100007 /* EndToEndClickTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EndToEndClickTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -83,6 +125,7 @@
 			children = (
 				AA300001 /* macOS AutoClicker */,
 				BB300001 /* macOS AutoClickerUITests */,
+				CC300001 /* macOS AutoClickerTests */,
 				AA300010 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -92,6 +135,7 @@
 			children = (
 				AA200000 /* macOS AutoClicker.app */,
 				BB200001 /* macOS AutoClickerUITests.xctest */,
+				CC200001 /* macOS AutoClickerTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -114,6 +158,7 @@
 			children = (
 				AA100001 /* MacOSAutoClickerApp.swift */,
 				AA100002 /* AppState.swift */,
+				CC100001 /* AppPersistence.swift */,
 				AA100003 /* ContentView.swift */,
 				AA100007 /* HotkeyNames.swift */,
 				AA100010 /* Info.plist */,
@@ -186,13 +231,32 @@
 			children = (
 				BB100001 /* AutoClickerUITests.swift */,
 				BB100002 /* ActionEditorCombinationTests.swift */,
+				CC100003 /* UITestSupport.swift */,
+				CC100004 /* ScreenshotTourTests.swift */,
 			);
 			path = "macOS AutoClickerUITests";
+			sourceTree = "<group>";
+		};
+		CC300001 /* macOS AutoClickerTests */ = {
+			isa = PBXGroup;
+			children = (CC100002 /* AppPersistenceTests.swift */,DD100001 /* TestSupport.swift */,DD100002 /* ModelCodecTests.swift */,DD100003 /* ProjectStoreTests.swift */,DD100004 /* RecognizerTests.swift */,DD100005 /* CoordinateMappingTests.swift */,DD100006 /* EngineLifecycleTests.swift */,DD100007 /* EndToEndClickTests.swift */,EE100001 /* UsabilityModelTests.swift */,EE100002 /* UsabilityEngineTests.swift */,);
+			path = "macOS AutoClickerTests";
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		CC600001 /* macOS AutoClickerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CC700000;
+			buildPhases = (CC400000 /* Sources */, CC400002 /* Frameworks */, CC400001 /* Resources */,);
+			buildRules = ();
+			dependencies = ();
+			name = "macOS AutoClickerTests";
+			productName = "macOS AutoClickerTests";
+			productReference = CC200001;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		AA400000 /* macOS AutoClicker */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = AA600000 /* Build configuration list for PBXNativeTarget */;
@@ -285,11 +349,13 @@
 			targets = (
 				AA400000 /* macOS AutoClicker */,
 				BB600001 /* macOS AutoClickerUITests */,
+				CC600001 /* macOS AutoClickerTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		CC400001 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		AA500002 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -308,6 +374,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		CC400002 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		AA500003 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -326,12 +393,19 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		CC400000 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (CC000002 /* AppPersistence.swift in Sources */, CC000003 /* AppPersistenceTests.swift in Sources */,DD000001 /* TestSupport.swift in Sources */,DD000002 /* ModelCodecTests.swift in Sources */,DD000003 /* ProjectStoreTests.swift in Sources */,DD000004 /* RecognizerTests.swift in Sources */,DD000005 /* CoordinateMappingTests.swift in Sources */,DD000006 /* EngineLifecycleTests.swift in Sources */,DD000007 /* EndToEndClickTests.swift in Sources */,EE000001 /* UsabilityModelTests.swift in Sources */,EE000002 /* UsabilityEngineTests.swift in Sources */,DD000008 /* DesignTokens.swift in Sources */,DD000009 /* ClickAction.swift in Sources */,DD000010 /* TargetSpec.swift in Sources */,DD000011 /* Timeline.swift in Sources */,DD000012 /* ProjectSettings.swift in Sources */,DD000013 /* Project.swift in Sources */,DD000014 /* LogEntry.swift in Sources */,DD000015 /* ClickExecutor.swift in Sources */,DD000016 /* ScreenCapture.swift in Sources */,DD000017 /* ScreenRecognizer.swift in Sources */,DD000018 /* OCRMatcher.swift in Sources */,DD000019 /* IPhoneMirroringController.swift in Sources */,DD000020 /* AutomationEngine.swift in Sources */,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		AA500001 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				AA000001 /* MacOSAutoClickerApp.swift in Sources */,
 				AA000002 /* AppState.swift in Sources */,
+				CC000001 /* AppPersistence.swift in Sources */,
 				AA000003 /* ContentView.swift in Sources */,
 				AA000007 /* HotkeyNames.swift in Sources */,
 				AA000005 /* LiquidGlass.swift in Sources */,
@@ -366,12 +440,39 @@
 			files = (
 				BB000001 /* AutoClickerUITests.swift in Sources */,
 				BB000002 /* ActionEditorCombinationTests.swift in Sources */,
+				CC000004 /* AppPersistence.swift in Sources */,
+				CC000005 /* UITestSupport.swift in Sources */,
+				CC000006 /* ScreenshotTourTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
+		CC700001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@loader_path/Frameworks", "@loader_path/../../../../Frameworks",);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.fastsoftware.mac-autoclicker.Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		CC700002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@loader_path/Frameworks", "@loader_path/../../../../Frameworks",);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.fastsoftware.mac-autoclicker.Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 		AA550001 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -591,6 +692,12 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		CC700000 /* Build configuration list for PBXNativeTarget */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (CC700001 /* Debug */, CC700002 /* Release */,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		AA550000 /* Build configuration list for PBXProject */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

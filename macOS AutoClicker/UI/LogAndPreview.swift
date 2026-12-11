@@ -15,11 +15,69 @@ struct LogView: View {
     @ObservedObject var appState: AppState
 
     var body: some View {
+        VStack(spacing: 0) {
+            header
+            Divider()
+            if appState.logEntries.isEmpty {
+                MainEmptyState(
+                    icon: "text.alignleft",
+                    title: "No activity yet",
+                    message: "Matches, clicks and errors appear here while the automation runs."
+                )
+                .accessibilityIdentifier("logEmptyState")
+            } else {
+                entries
+            }
+        }
+        .background(.black.opacity(0.03))
+        .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.small))
+    }
+
+    /// D17/U21: titled pane with Clear and Open Log Folder.
+    private var header: some View {
+        HStack(spacing: DesignTokens.Spacing.s) {
+            Text("Activity Log")
+                .font(DesignTokens.TypeRamp.section)
+                .help("Each line records what the engine matched, fired, or skipped, newest at the bottom")
+            Text("\(appState.logEntries.count)")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(DesignTokens.Text.secondary)
+                .accessibilityLabel("\(appState.logEntries.count) entries")
+            Spacer()
+            Button {
+                appState.clearLog()
+            } label: {
+                Label("Clear", systemImage: "xmark.bin")
+            }
+            .buttonStyle(.borderless)
+            .disabled(appState.logEntries.isEmpty)
+            .accessibilityIdentifier("clearLogButton")
+            .help("Remove the entries shown here (the log files on disk are kept)")
+            Button {
+                let dir = AppPersistence.current.logsDirectory
+                try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                NSWorkspace.shared.open(dir)
+            } label: {
+                Label("Open Logs", systemImage: "folder")
+                    .lineLimit(1)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Open Log Folder")
+            .accessibilityIdentifier("openLogFolderButton")
+            .help("Show the folder with the saved log files in Finder")
+        }
+        .labelStyle(.titleAndIcon)
+        .controlSize(.small)
+        .padding(.horizontal, DesignTokens.Spacing.s)
+        .padding(.vertical, DesignTokens.Spacing.xs)
+    }
+
+    private var entries: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 2) {
+                LazyVStack(alignment: .leading, spacing: DesignTokens.Spacing.xs / 2) {
                     ForEach(appState.logEntries) { entry in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.s) {
                             Text(entry.timestamp.formatted(.dateTime.hour().minute().second()))
                                 .font(.caption.monospaced())
                                 .foregroundStyle(.tertiary)
@@ -38,18 +96,50 @@ struct LogView: View {
                         .id(entry.id)
                     }
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
+                .padding(.horizontal, DesignTokens.Spacing.s)
+                .padding(.vertical, DesignTokens.Spacing.xs)
             }
-        .onChange(of: appState.logEntries.last?.id) { _ in
-            if let last = appState.logEntries.last {
-                withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
+            .onChange(of: appState.logEntries.last?.id) { _ in
+                if let last = appState.logEntries.last {
+                    withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
+                }
             }
         }
+    }
+}
+
+/// Empty state used by the timeline, preview and log: icon, title, one
+/// line of guidance and an optional single call-to-action button.
+struct MainEmptyState: View {
+    let icon: String
+    let title: String
+    let message: String
+    var actionTitle: String?
+    var actionIdentifier: String?
+    var actionHelp: String?
+    var action: (() -> Void)?
+
+    var body: some View {
+        VStack(spacing: DesignTokens.Spacing.s) {
+            Image(systemName: icon)
+                .font(.system(size: DesignTokens.Size.emptyIcon))
+                .foregroundStyle(DesignTokens.Text.secondary)
+                .accessibilityHidden(true)
+            Text(title).font(DesignTokens.TypeRamp.section)
+            Text(message)
+                .font(.caption)
+                .foregroundStyle(DesignTokens.Text.secondary)
+                .multilineTextAlignment(.center)
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .buttonStyle(.borderedProminent)
+                    .padding(.top, DesignTokens.Spacing.xs)
+                    .accessibilityIdentifier(actionIdentifier ?? "emptyStateButton")
+                    .help(actionHelp ?? actionTitle)
+            }
         }
-        .background(.black.opacity(0.03))
-        .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.small))
-        .help("Activity log — each line records what the engine matched, fired, or skipped, newest at the bottom")
+        .padding(DesignTokens.Spacing.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -111,14 +201,13 @@ struct LivePreviewView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .help("Most recent screen capture from the running automation — refreshes about once a second; the ripple marks where the latest fired action clicked")
             } else {
-                ContentUnavailableBox(
+                MainEmptyState(
                     icon: "eye.slash",
                     title: "No preview",
                     message: appState.automationRunning
                         ? "Captures will appear here while running"
-                        : "Start automation to see live captures"
+                        : "Press Start to see live captures"
                 )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .help("Live preview is empty — it fills with screenshots once the automation engine starts capturing")
             }
         }

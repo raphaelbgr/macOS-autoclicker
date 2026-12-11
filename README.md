@@ -1,4 +1,4 @@
-# 🎯 macOS OCR AutoClicker
+# 🎯 OCR AutoClicker
 
 A native macOS automation tool that watches your screen and clicks automatically when conditions are met. Built in Swift + SwiftUI for macOS 13 (Ventura) and later.
 
@@ -6,7 +6,7 @@ A native macOS automation tool that watches your screen and clicks automatically
 
 ## What it does
 
-macOS OCR AutoClicker captures a target — any **window**, a **screen region**, or a **full display** — compares it against reference screenshots you provide, and executes click actions automatically when the screen matches.
+OCR AutoClicker captures a target — any **window**, a **screen region**, or a **full display** — compares it against reference screenshots you provide, and executes click actions automatically when the screen matches.
 
 ### Three targeting modes
 
@@ -45,9 +45,15 @@ See [`docs/iphone-mirroring-guide.md`](docs/iphone-mirroring-guide.md) for the t
 
 The onboarding screen polls the real grant state every 2 seconds, shows the app's exact bundle path with Reveal/Copy buttons for the manual "+" add flow, and explains the off-and-on re-authorize step for grants that go stale after an update. See [`docs/permissions-and-signing.md`](docs/permissions-and-signing.md) for the details and gotchas.
 
+## Emergency stop
+
+Control+Option+Command+S toggles automation from any app (default, rebindable in Settings → Hotkey). Inside the app, Command+. also stops.
+
 ## Distribution
 
-Notarized Developer ID app, distributed as a DMG via GitHub Releases. **Not on the Mac App Store** — sandboxing prohibits the screen-capture and synthetic-input this app needs. This is the standard model for automation tools on macOS (Keyboard Maestro, BetterTouchTool, Hammerspoon, etc.).
+Today: notarized Developer ID app, distributed as a DMG via GitHub Releases.
+
+Mac App Store: feasible with a separate sandboxed build (screen capture and `CGEvent` posting both have sandbox-compatible paths), but the iPhone Mirroring preset cannot ship as is (it drives System Events) and App Review may question the Accessibility use (guideline 2.4.5). Not submitted yet; the research and the required code changes are in [`docs/mac-app-store.md`](docs/mac-app-store.md).
 
 ## Privacy
 
@@ -70,14 +76,14 @@ Requires Xcode 15+ (developed on Xcode 26 / Swift 6.3). Bundle ID: `com.fastsoft
 
 ### UI tests
 
-Two XCUITest suites (15 tests): a smoke suite covering the main flows and a combination suite asserting the action editor's conditional UI across the full trigger × action matrix.
+Two XCUITest suites (16 tests): a smoke suite covering the main flows and storage isolation, and a combination suite asserting the action editor's conditional UI across the full trigger × action matrix. Seven additional unit tests cover persistence isolation without launching the app.
 
 ```bash
 xcodebuild -project "macOS AutoClicker.xcodeproj" -scheme "macOS AutoClicker" \
   -destination 'platform=macOS' test
 ```
 
-macOS gates UI automation behind an interactive authorization that re-locks periodically: if the run fails with "Timed out while enabling automation mode", run the tests once from Xcode (⌘U) and authenticate, then CLI runs work. See [`docs/testing.md`](docs/testing.md). **Warning:** the suites launch with `-uitest-reset`, which wipes the app's project store — back up `~/Library/Application Support/macOS-autoclicker/projects/` first.
+macOS gates UI automation behind an interactive authorization that re-locks periodically: if the run fails with "Timed out while enabling automation mode", run the tests once from Xcode (⌘U) and authenticate, then CLI runs work. UI tests use a separate temporary store and onboarding preferences for each test; resetting tests leaves your projects and logs intact. See [`docs/testing.md`](docs/testing.md) for isolation details, unit-test commands, and local signing overrides.
 
 ### Distribution (notarized DMG)
 

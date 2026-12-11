@@ -50,11 +50,13 @@ struct GlassCard<Content: View>: View {
             content()
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .background(opaqueBacking)
                 .glassEffect(tintedGlass, in: .rect(cornerRadius: cornerRadius))
         } else {
             content()
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .background(opaqueBacking)
                 .background(
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                         .fill(.regularMaterial)
@@ -74,6 +76,13 @@ struct GlassCard<Content: View>: View {
         return Glass.regular
     }
 
+    /// Opaque window-colored base so the card keeps rounded corners and legible
+    /// text over the dimmed backdrop (D02: it used a square `.background(.background)`).
+    private var opaqueBacking: some View {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            .fill(Color(nsColor: .windowBackgroundColor))
+    }
+
     private var fallbackBorderOpacity: Double { tint == nil ? 0.08 : 0.12 }
 
     @ViewBuilder
@@ -82,100 +91,6 @@ struct GlassCard<Content: View>: View {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .fill(tint.opacity(0.10))
         }
-    }
-}
-
-// MARK: - Glass pill button
-
-/// A prominent control button that adapts to the system material.
-///
-/// On macOS 26+, button styles like `.glassProminent` are available natively;
-/// we use a custom shape + `.glassEffect` so the styling is identical to the
-/// rest of the app. On older macOS we emulate it with material + subtle
-/// gradient + hover feedback.
-struct GlassButtonStyle: ButtonStyle {
-    let tint: Color?
-    let glow: Bool
-
-    init(tint: Color? = nil, glow: Bool = false) {
-        self.tint = tint
-        self.glow = glow
-    }
-
-    func makeBody(configuration: Configuration) -> some View {
-        ButtonBody(
-            configuration: configuration,
-            tint: tint,
-            glow: glow
-        )
-    }
-
-    private struct ButtonBody: View {
-        let configuration: ButtonStyle.Configuration
-        let tint: Color?
-        let glow: Bool
-
-        var body: some View {
-            configuration.label
-                .font(.system(size: 13, weight: .semibold))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 9)
-                .foregroundStyle(labelColor)
-                .modifier(GlassButtonMaterial(tint: tint, isPressed: configuration.isPressed))
-                .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
-                .animation(.spring(response: 0.28, dampingFraction: 0.7), value: configuration.isPressed)
-        }
-
-        private var labelColor: Color {
-            if tint != nil { return .white }
-            return .primary
-        }
-    }
-}
-
-private struct GlassButtonMaterial: ViewModifier {
-    let tint: Color?
-    let isPressed: Bool
-
-    func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
-            content
-                .glassEffect(tintedGlass, in: .capsule)
-        } else {
-            content
-                .background(
-                    Capsule()
-                        .fill(fallbackBackground)
-                )
-                .overlay(
-                    Capsule()
-                        .strokeBorder(.white.opacity(0.12), lineWidth: 0.5)
-                )
-                .shadow(color: shadowColor, radius: isPressed ? 1 : 3, y: isPressed ? 0 : 2)
-        }
-    }
-
-    @available(macOS 26.0, *)
-    private var tintedGlass: Glass {
-        if let tint { return Glass.regular.tint(tint) }
-        return Glass.regular
-    }
-
-    private var fallbackBackground: AnyShapeStyle {
-        if let tint {
-            return AnyShapeStyle(
-                LinearGradient(
-                    colors: [tint.opacity(0.95), tint.opacity(0.80)],
-                    startPoint: .top, endPoint: .bottom
-                )
-            )
-        }
-        return AnyShapeStyle(.regularMaterial)
-    }
-
-    private var shadowColor: Color {
-        if tint != nil { return (tint ?? .accentColor).opacity(0.35) }
-        return .black.opacity(0.18)
     }
 }
 
@@ -188,10 +103,5 @@ extension View {
         tint: Color? = nil
     ) -> some View {
         GlassCard(cornerRadius: cornerRadius, tint: tint) { self }
-    }
-
-    /// Standard glass button style. Pass a tint for prominent actions.
-    func glassButton(tint: Color? = nil, glow: Bool = false) -> some View {
-        buttonStyle(GlassButtonStyle(tint: tint, glow: glow))
     }
 }

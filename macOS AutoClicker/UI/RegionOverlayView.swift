@@ -133,6 +133,19 @@ private struct RegionOverlaySwiftUIView: View {
                     .blendMode(.destinationOut)
             }
 
+            // U23: say what to do; hide once the drag starts.
+            if start == nil {
+                Text("Drag to select the area to capture. Press Esc to cancel.")
+                    .font(DesignTokens.TypeRamp.instruction)
+                    .foregroundStyle(.white)
+                    .padding(DesignTokens.Spacing.m)
+                    .background(
+                        RoundedRectangle(cornerRadius: DesignTokens.Radius.small)
+                            .fill(Color.black.opacity(0.6))
+                    )
+                    .allowsHitTesting(false)
+            }
+
             VStack {
                 HStack {
                     Spacer()
@@ -142,6 +155,7 @@ private struct RegionOverlaySwiftUIView: View {
                             .foregroundStyle(.white.opacity(0.8))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Cancel region selection")
                     .keyboardShortcut(.escape, modifiers: [])
                     .padding()
                 }
