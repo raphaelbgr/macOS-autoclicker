@@ -1,0 +1,91 @@
+{
+  "output": "04-gestures-triggers.png",
+  "size": [
+    2880,
+    1800
+  ],
+  "background": {
+    "image": "@ART@/bg-2-light-trail.jpg",
+    "gradient": [
+      "#2A2D34",
+      "#17191E"
+    ],
+    "darken": 0.45,
+    "blur": 0
+  },
+  "headline": {
+    "text": "Every click, drag and scroll",
+    "size": 116,
+    "color": "#FFFFFF",
+    "y": 110,
+    "weight": "bold"
+  },
+  "subheadline": {
+    "text": "Fire on a match, after another action, or on a timer.",
+    "size": 52,
+    "color": "#C9D3E3",
+    "y": 262,
+    "weight": "medium"
+  },
+  "windows": [
+    {
+      "image": "@RAW@/light-f4-gesture.png",
+      "x": 358,
+      "y": 358,
+      "width": 2156,
+      "cornerRadius": 0,
+      "shadow": false
+    },
+    {
+      "image": "@RAW@/light-f4-trigger.png",
+      "x": 358,
+      "y": 358,
+      "width": 2156,
+      "cornerRadius": 0,
+      "shadow": false,
+      "hidden": true
+    }
+  ],
+  "callouts": [
+    {
+      "window": 0,
+      "sourceRect": [
+        1680,
+        435,
+        250,
+        442
+      ],
+      "zoom": 2.0,
+      "dest": [
+        100,
+        640
+      ],
+      "cornerRadius": 28,
+      "borderColor": "#FFFFFF",
+      "borderWidth": 6,
+      "connector": true,
+      "highlight": true,
+      "label": "Nine gestures"
+    },
+    {
+      "window": 1,
+      "sourceRect": [
+        1460,
+        615,
+        390,
+        170
+      ],
+      "zoom": 1.9,
+      "dest": [
+        2140,
+        700
+      ],
+      "cornerRadius": 28,
+      "borderColor": "#FFFFFF",
+      "borderWidth": 6,
+      "connector": true,
+      "highlight": true,
+      "label": "Three trigger types"
+    }
+  ]
+}

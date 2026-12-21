@@ -1,0 +1,82 @@
+{
+  "output": "03-watch-window.png",
+  "size": [
+    2880,
+    1800
+  ],
+  "background": {
+    "image": "@ART@/bg-3-desk-ambience.jpg",
+    "gradient": [
+      "#2A2D34",
+      "#17191E"
+    ],
+    "darken": 0.4,
+    "blur": 16
+  },
+  "headline": {
+    "text": "Watch a window, area or display",
+    "size": 116,
+    "color": "#FFFFFF",
+    "y": 110,
+    "weight": "bold"
+  },
+  "subheadline": {
+    "text": "Pick any window. The app keeps its own windows out of the capture.",
+    "size": 52,
+    "color": "#C9D3E3",
+    "y": 262,
+    "weight": "medium"
+  },
+  "windows": [
+    {
+      "image": "@RAW@/main-app-stopped.png",
+      "x": 400,
+      "y": 400,
+      "width": 2080,
+      "cornerRadius": 26,
+      "shadow": true
+    }
+  ],
+  "callouts": [
+    {
+      "window": 0,
+      "sourceRect": [
+        486,
+        190,
+        570,
+        60
+      ],
+      "zoom": 1.05,
+      "dest": [
+        1031,
+        345
+      ],
+      "cornerRadius": 28,
+      "borderColor": "#FFFFFF",
+      "borderWidth": 6,
+      "connector": true,
+      "highlight": true,
+      "label": "Window, Region or Full Screen"
+    },
+    {
+      "window": 0,
+      "sourceRect": [
+        606,
+        255,
+        480,
+        60
+      ],
+      "zoom": 1.2,
+      "dest": [
+        2300,
+        900
+      ],
+      "cornerRadius": 28,
+      "borderColor": "#FFFFFF",
+      "borderWidth": 6,
+      "connector": true,
+      "highlight": true,
+      "label": "Demo Desk chosen"
+    }
+  ]
+}

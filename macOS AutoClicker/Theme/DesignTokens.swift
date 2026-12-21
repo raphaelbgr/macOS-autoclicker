@@ -12,6 +12,8 @@ enum DesignTokens {
     /// One product name for window, About, onboarding and Info.plist (D24).
     enum Brand {
         static let name = "OCR AutoClicker"
+        /// Where support requests go (Help menu, Help window, About panel).
+        static let supportEmail = "autoclicker@fastsoftware.uk"
     }
 
     // Status colors. These stay constant across themes; semantic meaning.

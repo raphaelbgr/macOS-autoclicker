@@ -30,10 +30,28 @@ enum ClickType: String, Codable, CaseIterable, Sendable {
 
 /// Whether the action is a plain click or an app-lifecycle action
 /// (open/close app — only meaningful for the iPhone Mirroring preset).
-enum ActionType: String, Codable, Sendable {
+enum ActionType: String, Codable, CaseIterable, Sendable {
     case click
     case closeApp = "close_app"
     case openApp  = "open_app"
+
+    /// Whether this action type can run in the current build flavor.
+    /// open_app / close_app drive iPhone Mirroring's View menu through System
+    /// Events (Apple Events), which the sandboxed Mac App Store build does not
+    /// have, so only plain clicks are available there. Files that already
+    /// contain such actions still decode; the engine skips them with a warning.
+    var isAvailableInThisBuild: Bool {
+        #if MAS
+        return self == .click
+        #else
+        return true
+        #endif
+    }
+
+    /// The action types the editor may offer in this build, in declaration order.
+    static var availableCases: [ActionType] {
+        allCases.filter { $0.isAvailableInThisBuild }
+    }
 }
 
 /// How a close_app action closes the target app.

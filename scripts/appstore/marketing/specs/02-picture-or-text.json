@@ -1,0 +1,91 @@
+{
+  "output": "02-picture-or-text.png",
+  "size": [
+    2880,
+    1800
+  ],
+  "background": {
+    "image": "@ART@/bg-4-scan-lines.jpg",
+    "gradient": [
+      "#2A2D34",
+      "#17191E"
+    ],
+    "darken": 0.5,
+    "blur": 8
+  },
+  "headline": {
+    "text": "Match a picture or text",
+    "size": 116,
+    "color": "#FFFFFF",
+    "y": 110,
+    "weight": "bold"
+  },
+  "subheadline": {
+    "text": "Capture a screenshot or type the words. OCR runs on your Mac.",
+    "size": 52,
+    "color": "#C9D3E3",
+    "y": 262,
+    "weight": "medium"
+  },
+  "windows": [
+    {
+      "image": "@RAW@/light-editor-ocr.png",
+      "x": 400,
+      "y": 400,
+      "width": 2080,
+      "cornerRadius": 26,
+      "shadow": true
+    },
+    {
+      "image": "@RAW@/light-editor-watch-area.png",
+      "x": 400,
+      "y": 400,
+      "width": 2080,
+      "cornerRadius": 26,
+      "shadow": true,
+      "hidden": true
+    }
+  ],
+  "callouts": [
+    {
+      "window": 0,
+      "sourceRect": [
+        570,
+        785,
+        548,
+        125
+      ],
+      "zoom": 1.3,
+      "dest": [
+        160,
+        1330
+      ],
+      "cornerRadius": 28,
+      "borderColor": "#FFFFFF",
+      "borderWidth": 6,
+      "connector": true,
+      "highlight": true,
+      "label": "Words it reads for you"
+    },
+    {
+      "window": 1,
+      "sourceRect": [
+        940,
+        860,
+        540,
+        370
+      ],
+      "zoom": 1.3,
+      "dest": [
+        2150,
+        420
+      ],
+      "cornerRadius": 28,
+      "borderColor": "#FFFFFF",
+      "borderWidth": 6,
+      "connector": true,
+      "highlight": true,
+      "label": "Where it clicks"
+    }
+  ]
+}

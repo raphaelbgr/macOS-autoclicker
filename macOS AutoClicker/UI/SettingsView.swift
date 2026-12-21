@@ -16,7 +16,6 @@ struct SettingsView: View {
 
     /// Live permission state. Probed off the main thread (TCC calls can block)
     /// and refreshed every 2 s plus on app activation (U31).
-    @State private var screenRecordingGranted = false
     @State private var accessibilityGranted = false
 
     var body: some View {
@@ -38,14 +37,17 @@ struct SettingsView: View {
     private var generalTab: some View {
         Form {
             Section("Privacy") {
-                LabeledContent("Screen Recording") {
-                    permissionPill(granted: screenRecordingGranted)
-                        .help("Required to capture the target window or region — check this is granted before running")
+                #if MAS
+                LabeledContent("Mouse Control") {
+                    permissionPill(granted: accessibilityGranted)
+                        .help("Lets the app move the pointer and click for you. Turn Mouse Control on in macOS Privacy settings.")
                 }
+                #else
                 LabeledContent("Accessibility") {
                     permissionPill(granted: accessibilityGranted)
-                        .help("Required to send synthetic clicks — the app can’t interact with other windows without it")
+                        .help("Lets the app click for you in other windows. Turn it on in macOS Privacy settings.")
                 }
+                #endif
                 Button("Open System Settings → Privacy & Security") {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy") {
                         NSWorkspace.shared.open(url)
@@ -71,17 +73,17 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.l) {
             Text("Global Hotkey")
                 .font(DesignTokens.TypeRamp.section)
-                .help("A keyboard shortcut that starts or stops automation from any app, without switching to this window")
+                .help("A shortcut that starts or stops the automation from any app, without switching to this window")
             Text("Start or stop automation from anywhere on your Mac. This is also your emergency stop while another app has focus. The default is \(HotkeyDisplay.standard).")
                 .font(DesignTokens.TypeRamp.instruction)
                 .foregroundStyle(DesignTokens.Text.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .help("Once recorded, pressing the combo toggles the engine even when this app is in the background")
+                .help("Pressing this shortcut starts or stops the automation, even while another app is in front")
             KeyboardShortcuts.Recorder("Toggle automation:", name: .toggleAutomation)
-                .help("Click here and press the key combo you want to assign as the global start/stop shortcut")
+                .help("Click here, then press the keys you want to use as the start/stop shortcut")
             Button("Reset to default") { KeyboardShortcuts.reset(.toggleAutomation) }
                 .controlSize(.small)
-                .help("Restore the default shortcut")
+                .help("Go back to the original shortcut, \(HotkeyDisplay.standard)")
             Text("Inside the app, ⌘. also stops a running automation.")
                 .font(DesignTokens.TypeRamp.instruction)
                 .foregroundStyle(DesignTokens.Text.secondary)
@@ -92,10 +94,8 @@ struct SettingsView: View {
 
     private func probePermissions() {
         DispatchQueue.global(qos: .userInitiated).async {
-            let sr = ScreenCapture.hasScreenRecordingPermission
             let ax = ClickExecutor.hasAccessibilityPermission
             DispatchQueue.main.async {
-                screenRecordingGranted = sr
                 accessibilityGranted = ax
             }
         }
@@ -110,7 +110,7 @@ struct SettingsView: View {
             Text(granted ? "Granted" : "Not granted")
                 .font(DesignTokens.TypeRamp.instruction)
                 .foregroundStyle(granted ? DesignTokens.Text.success : DesignTokens.Text.warning)
-                .help(granted ? "macOS allows this capability" : "macOS is still blocking this capability")
+                .help(granted ? "macOS allows this" : "macOS is still blocking this")
         }
         .accessibilityElement(children: .combine)
     }

@@ -17,7 +17,12 @@
 		AA000002 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100002 /* AppState.swift */; };
 		AA000003 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100003 /* ContentView.swift */; };
 		AA000007 /* HotkeyNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100007 /* HotkeyNames.swift */; };
+		HF000001 /* PickerCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = HF100001 /* PickerCapture.swift */; };
+		HF000002 /* PickerCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = HF100001 /* PickerCapture.swift */; };
+		HF000003 /* PickerSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = HF100002 /* PickerSessionTests.swift */; };
+		HE000002 /* DemoSeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = HE100002 /* DemoSeed.swift */; };
 		AA000004 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA100004 /* Assets.xcassets */; };
+		AA000090 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA100090 /* PrivacyInfo.xcprivacy */; };
 		AA000005 /* LiquidGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100005 /* LiquidGlass.swift */; };
 		AA000006 /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100006 /* DesignTokens.swift */; };
 		AA000020 /* ClickAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100020 /* ClickAction.swift */; };
@@ -35,6 +40,7 @@
 		AA000035 /* AutomationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100035 /* AutomationEngine.swift */; };
 		AA000040 /* PermissionOnboardingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100040 /* PermissionOnboardingSheet.swift */; };
 		AA000041 /* PositionPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100041 /* PositionPickerView.swift */; };
+		HE000001 /* HelpWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = HE100001 /* HelpWindow.swift */; };
 		AA000042 /* RegionOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100042 /* RegionOverlayView.swift */; };
 		AA000043 /* TargetPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100043 /* TargetPickerView.swift */; };
 		AA000044 /* ActionEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100044 /* ActionEditorSheet.swift */; };
@@ -53,6 +59,7 @@
 		EE000001 /* UsabilityModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE100001 /* UsabilityModelTests.swift */; };
 		EE000002 /* UsabilityEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE100002 /* UsabilityEngineTests.swift */; };
 		DD000007 /* EndToEndClickTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD100007 /* EndToEndClickTests.swift */; };
+		FF000001 /* MasFlavorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF100001 /* MasFlavorTests.swift */; };
 		DD000008 /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100006 /* DesignTokens.swift */; };
 		DD000009 /* ClickAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100020 /* ClickAction.swift */; };
 		DD000010 /* TargetSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA100021 /* TargetSpec.swift */; };
@@ -78,6 +85,9 @@
 		AA100002 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		AA100003 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		AA100007 /* HotkeyNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyNames.swift; sourceTree = "<group>"; };
+		HF100001 /* PickerCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickerCapture.swift; sourceTree = "<group>"; };
+		HF100002 /* PickerSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickerSessionTests.swift; sourceTree = "<group>"; };
+		HE100002 /* DemoSeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoSeed.swift; sourceTree = "<group>"; };
 		AA100004 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AA100005 /* LiquidGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlass.swift; sourceTree = "<group>"; };
 		AA100006 /* DesignTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTokens.swift; sourceTree = "<group>"; };
@@ -95,6 +105,7 @@
 		AA100035 /* AutomationEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomationEngine.swift; sourceTree = "<group>"; };
 		AA100040 /* PermissionOnboardingSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionOnboardingSheet.swift; sourceTree = "<group>"; };
 		AA100041 /* PositionPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PositionPickerView.swift; sourceTree = "<group>"; };
+		HE100001 /* HelpWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelpWindow.swift; sourceTree = "<group>"; };
 		AA100042 /* RegionOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegionOverlayView.swift; sourceTree = "<group>"; };
 		AA100043 /* TargetPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TargetPickerView.swift; sourceTree = "<group>"; };
 		AA100044 /* ActionEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionEditorSheet.swift; sourceTree = "<group>"; };
@@ -104,6 +115,8 @@
 		AA100048 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		AA100010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA100011 /* MacOSAutoClicker.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MacOSAutoClicker.entitlements; sourceTree = "<group>"; };
+		AA100091 /* MacOSAutoClicker-MAS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "MacOSAutoClicker-MAS.entitlements"; sourceTree = "<group>"; };
+		AA100090 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		AA200000 /* macOS AutoClicker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "macOS AutoClicker.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB100001 /* AutoClickerUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoClickerUITests.swift; sourceTree = "<group>"; };
 		BB100002 /* ActionEditorCombinationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionEditorCombinationTests.swift; sourceTree = "<group>"; };
@@ -117,6 +130,7 @@
 		EE100001 /* UsabilityModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsabilityModelTests.swift; sourceTree = "<group>"; };
 		EE100002 /* UsabilityEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsabilityEngineTests.swift; sourceTree = "<group>"; };
 		DD100007 /* EndToEndClickTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EndToEndClickTests.swift; sourceTree = "<group>"; };
+		FF100001 /* MasFlavorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasFlavorTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -161,8 +175,11 @@
 				CC100001 /* AppPersistence.swift */,
 				AA100003 /* ContentView.swift */,
 				AA100007 /* HotkeyNames.swift */,
+				HE100002 /* DemoSeed.swift */,
 				AA100010 /* Info.plist */,
 				AA100011 /* MacOSAutoClicker.entitlements */,
+				AA100091 /* MacOSAutoClicker-MAS.entitlements */,
+				AA100090 /* PrivacyInfo.xcprivacy */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -201,6 +218,7 @@
 			isa = PBXGroup;
 			children = (
 				AA100030 /* ClickExecutor.swift */,
+				HF100001 /* PickerCapture.swift */,
 				AA100031 /* ScreenCapture.swift */,
 				AA100032 /* ScreenRecognizer.swift */,
 				AA100033 /* OCRMatcher.swift */,
@@ -220,6 +238,7 @@
 				AA100045 /* TimelineView.swift */,
 				AA100044 /* ActionEditorSheet.swift */,
 				AA100041 /* PositionPickerView.swift */,
+				HE100001 /* HelpWindow.swift */,
 				AA100040 /* PermissionOnboardingSheet.swift */,
 				AA100046 /* LogAndPreview.swift */,
 			);
@@ -239,7 +258,7 @@
 		};
 		CC300001 /* macOS AutoClickerTests */ = {
 			isa = PBXGroup;
-			children = (CC100002 /* AppPersistenceTests.swift */,DD100001 /* TestSupport.swift */,DD100002 /* ModelCodecTests.swift */,DD100003 /* ProjectStoreTests.swift */,DD100004 /* RecognizerTests.swift */,DD100005 /* CoordinateMappingTests.swift */,DD100006 /* EngineLifecycleTests.swift */,DD100007 /* EndToEndClickTests.swift */,EE100001 /* UsabilityModelTests.swift */,EE100002 /* UsabilityEngineTests.swift */,);
+			children = (CC100002 /* AppPersistenceTests.swift */,DD100001 /* TestSupport.swift */,DD100002 /* ModelCodecTests.swift */,DD100003 /* ProjectStoreTests.swift */,DD100004 /* RecognizerTests.swift */,DD100005 /* CoordinateMappingTests.swift */,DD100006 /* EngineLifecycleTests.swift */,DD100007 /* EndToEndClickTests.swift */,EE100001 /* UsabilityModelTests.swift */,EE100002 /* UsabilityEngineTests.swift */,FF100001 /* MasFlavorTests.swift */,HF100002 /* PickerSessionTests.swift */,);
 			path = "macOS AutoClickerTests";
 			sourceTree = "<group>";
 		};
@@ -264,6 +283,7 @@
 				AA500001 /* Sources */,
 				AA500003 /* Frameworks */,
 				AA500002 /* Resources */,
+				AA500010 /* Strip Apple Events usage key (MAS) */,
 			);
 			buildRules = (
 			);
@@ -361,6 +381,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA000004 /* Assets.xcassets in Resources */,
+				AA000090 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -392,11 +413,34 @@
 		};
 /* End PBXFrameworksBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		AA500010 /* Strip Apple Events usage key (MAS) */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Strip Apple Events usage key (MAS)";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Release-MAS only: the sandboxed build sends no Apple Events, so its Info.plist\n# must not carry the Apple Events usage description.\nif [ \"${CONFIGURATION}\" = \"Release-MAS\" ]; then\n  PLIST=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\n  /usr/libexec/PlistBuddy -c \"Delete :NSAppleEventsUsageDescription\" \"${PLIST}\" 2>/dev/null || true\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		CC400000 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (CC000002 /* AppPersistence.swift in Sources */, CC000003 /* AppPersistenceTests.swift in Sources */,DD000001 /* TestSupport.swift in Sources */,DD000002 /* ModelCodecTests.swift in Sources */,DD000003 /* ProjectStoreTests.swift in Sources */,DD000004 /* RecognizerTests.swift in Sources */,DD000005 /* CoordinateMappingTests.swift in Sources */,DD000006 /* EngineLifecycleTests.swift in Sources */,DD000007 /* EndToEndClickTests.swift in Sources */,EE000001 /* UsabilityModelTests.swift in Sources */,EE000002 /* UsabilityEngineTests.swift in Sources */,DD000008 /* DesignTokens.swift in Sources */,DD000009 /* ClickAction.swift in Sources */,DD000010 /* TargetSpec.swift in Sources */,DD000011 /* Timeline.swift in Sources */,DD000012 /* ProjectSettings.swift in Sources */,DD000013 /* Project.swift in Sources */,DD000014 /* LogEntry.swift in Sources */,DD000015 /* ClickExecutor.swift in Sources */,DD000016 /* ScreenCapture.swift in Sources */,DD000017 /* ScreenRecognizer.swift in Sources */,DD000018 /* OCRMatcher.swift in Sources */,DD000019 /* IPhoneMirroringController.swift in Sources */,DD000020 /* AutomationEngine.swift in Sources */,);
+			files = (CC000002 /* AppPersistence.swift in Sources */, CC000003 /* AppPersistenceTests.swift in Sources */,DD000001 /* TestSupport.swift in Sources */,DD000002 /* ModelCodecTests.swift in Sources */,DD000003 /* ProjectStoreTests.swift in Sources */,DD000004 /* RecognizerTests.swift in Sources */,DD000005 /* CoordinateMappingTests.swift in Sources */,DD000006 /* EngineLifecycleTests.swift in Sources */,DD000007 /* EndToEndClickTests.swift in Sources */,EE000001 /* UsabilityModelTests.swift in Sources */,EE000002 /* UsabilityEngineTests.swift in Sources */,FF000001 /* MasFlavorTests.swift in Sources */,HF000003 /* PickerSessionTests.swift in Sources */,HF000002 /* PickerCapture.swift in Sources */,DD000008 /* DesignTokens.swift in Sources */,DD000009 /* ClickAction.swift in Sources */,DD000010 /* TargetSpec.swift in Sources */,DD000011 /* Timeline.swift in Sources */,DD000012 /* ProjectSettings.swift in Sources */,DD000013 /* Project.swift in Sources */,DD000014 /* LogEntry.swift in Sources */,DD000015 /* ClickExecutor.swift in Sources */,DD000016 /* ScreenCapture.swift in Sources */,DD000017 /* ScreenRecognizer.swift in Sources */,DD000018 /* OCRMatcher.swift in Sources */,DD000019 /* IPhoneMirroringController.swift in Sources */,DD000020 /* AutomationEngine.swift in Sources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		AA500001 /* Sources */ = {
@@ -408,6 +452,7 @@
 				CC000001 /* AppPersistence.swift in Sources */,
 				AA000003 /* ContentView.swift in Sources */,
 				AA000007 /* HotkeyNames.swift in Sources */,
+				HE000002 /* DemoSeed.swift in Sources */,
 				AA000005 /* LiquidGlass.swift in Sources */,
 				AA000006 /* DesignTokens.swift in Sources */,
 				AA000020 /* ClickAction.swift in Sources */,
@@ -417,6 +462,7 @@
 				AA000024 /* Project.swift in Sources */,
 				AA000025 /* LogEntry.swift in Sources */,
 				AA000030 /* ClickExecutor.swift in Sources */,
+				HF000001 /* PickerCapture.swift in Sources */,
 				AA000031 /* ScreenCapture.swift in Sources */,
 				AA000032 /* ScreenRecognizer.swift in Sources */,
 				AA000033 /* OCRMatcher.swift in Sources */,
@@ -424,6 +470,7 @@
 				AA000035 /* AutomationEngine.swift in Sources */,
 				AA000040 /* PermissionOnboardingSheet.swift in Sources */,
 				AA000041 /* PositionPickerView.swift in Sources */,
+				HE000001 /* HelpWindow.swift in Sources */,
 				AA000042 /* RegionOverlayView.swift in Sources */,
 				AA000043 /* TargetPickerView.swift in Sources */,
 				AA000044 /* ActionEditorSheet.swift in Sources */,
@@ -601,7 +648,7 @@
 				// survive rebuilds. Ad-hoc signing changes the code hash each build,
 				// which voids the grant and forces the user to re-authorize every run.
 				// Release/CI signing is unaffected (handled by scripts/sign-notarize.sh).
-				DEVELOPMENT_TEAM = 2Q3K46ZVAF;
+				DEVELOPMENT_TEAM = H3425WJ3TM;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "macOS AutoClicker/App/Info.plist";
@@ -610,7 +657,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.fastsoftware.mac-autoclicker";
 				PRODUCT_NAME = "macOS AutoClicker";
 				PRODUCT_NAME_sanitized = "macOS_AutoClicker";
@@ -637,7 +684,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.fastsoftware.mac-autoclicker";
 				PRODUCT_NAME = "macOS AutoClicker";
 				PRODUCT_NAME_sanitized = "macOS_AutoClicker";
@@ -689,12 +736,130 @@
 			};
 			name = Release;
 		};
+		CC700003 /* Release-MAS */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@loader_path/Frameworks", "@loader_path/../../../../Frameworks",);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.fastsoftware.mac-autoclicker.Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = "Release-MAS";
+		};
+		AA550003 /* Release-MAS */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSG_SEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_STRICT_CONCURRENCY = complete;
+			};
+			name = "Release-MAS";
+		};
+		AA600003 /* Release-MAS */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "macOS AutoClicker/App/MacOSAutoClicker-MAS.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = H3425WJ3TM;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "macOS AutoClicker/App/Info.plist";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.fastsoftware.mac-autoclicker";
+				PRODUCT_MODULE_NAME = macOS_AutoClicker;
+				PRODUCT_NAME = "OCR AutoClicker";
+				PRODUCT_NAME_sanitized = "macOS_AutoClicker";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) MAS";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = "Release-MAS";
+		};
+		BB700003 /* Release-MAS */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@loader_path/Frameworks",
+					"@loader_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.fastsoftware.mac-autoclicker.UITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = "macOS AutoClicker";
+			};
+			name = "Release-MAS";
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
 		CC700000 /* Build configuration list for PBXNativeTarget */ = {
 			isa = XCConfigurationList;
-			buildConfigurations = (CC700001 /* Debug */, CC700002 /* Release */,);
+			buildConfigurations = (CC700001 /* Debug */, CC700002 /* Release */, CC700003 /* Release-MAS */,);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
@@ -703,6 +868,7 @@
 			buildConfigurations = (
 				AA550001 /* Debug */,
 				AA550002 /* Release */,
+				AA550003 /* Release-MAS */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -712,6 +878,7 @@
 			buildConfigurations = (
 				AA600001 /* Debug */,
 				AA600002 /* Release */,
+				AA600003 /* Release-MAS */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -721,6 +888,7 @@
 			buildConfigurations = (
 				BB700001 /* Debug */,
 				BB700002 /* Release */,
+				BB700003 /* Release-MAS */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

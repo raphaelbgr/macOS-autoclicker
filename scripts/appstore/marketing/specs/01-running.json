@@ -1,0 +1,82 @@
+{
+  "output": "01-running.png",
+  "size": [
+    2880,
+    1800
+  ],
+  "background": {
+    "image": "@ART@/bg-1-target-ripple.jpg",
+    "gradient": [
+      "#2A2D34",
+      "#17191E"
+    ],
+    "darken": 0.45,
+    "blur": 0
+  },
+  "headline": {
+    "text": "Clicks the moment it matches",
+    "size": 116,
+    "color": "#FFFFFF",
+    "y": 110,
+    "weight": "bold"
+  },
+  "subheadline": {
+    "text": "Pick a window, show it what to look for, press Start.",
+    "size": 52,
+    "color": "#C9D3E3",
+    "y": 262,
+    "weight": "medium"
+  },
+  "windows": [
+    {
+      "image": "@RAW@/main-burst-4.png",
+      "x": 400,
+      "y": 400,
+      "width": 2080,
+      "cornerRadius": 26,
+      "shadow": true
+    }
+  ],
+  "callouts": [
+    {
+      "window": 0,
+      "sourceRect": [
+        1870,
+        580,
+        400,
+        260
+      ],
+      "zoom": 1.6,
+      "dest": [
+        2300,
+        850
+      ],
+      "cornerRadius": 28,
+      "borderColor": "#FFFFFF",
+      "borderWidth": 6,
+      "connector": true,
+      "highlight": true,
+      "label": "Clicked right here"
+    },
+    {
+      "window": 0,
+      "sourceRect": [
+        2160,
+        5,
+        400,
+        210
+      ],
+      "zoom": 1.9,
+      "dest": [
+        170,
+        360
+      ],
+      "cornerRadius": 28,
+      "borderColor": "#FFFFFF",
+      "borderWidth": 6,
+      "connector": true,
+      "highlight": true,
+      "label": "Running, one tap to stop"
+    }
+  ]
+}

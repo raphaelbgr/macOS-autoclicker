@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import os
 import AppKit
 
 // MARK: - LogView
@@ -38,7 +39,7 @@ struct LogView: View {
         HStack(spacing: DesignTokens.Spacing.s) {
             Text("Activity Log")
                 .font(DesignTokens.TypeRamp.section)
-                .help("Each line records what the engine matched, fired, or skipped, newest at the bottom")
+                .help("A diary of what the app did: matches, clicks, skipped clicks and problems. The newest line is at the bottom.")
             Text("\(appState.logEntries.count)")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(DesignTokens.Text.secondary)
@@ -52,7 +53,7 @@ struct LogView: View {
             .buttonStyle(.borderless)
             .disabled(appState.logEntries.isEmpty)
             .accessibilityIdentifier("clearLogButton")
-            .help("Remove the entries shown here (the log files on disk are kept)")
+            .help("Clear the lines shown here. The saved log files stay on your Mac.")
             Button {
                 let dir = AppPersistence.current.logsDirectory
                 try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -64,7 +65,7 @@ struct LogView: View {
             .buttonStyle(.borderless)
             .accessibilityLabel("Open Log Folder")
             .accessibilityIdentifier("openLogFolderButton")
-            .help("Show the folder with the saved log files in Finder")
+            .help("Open the folder with the saved log files in Finder")
         }
         .labelStyle(.titleAndIcon)
         .controlSize(.small)
@@ -147,7 +148,9 @@ struct MainEmptyState: View {
 
 struct LivePreviewView: View {
     @ObservedObject var appState: AppState
-    let timer = Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()
+    /// @State so the timer survives the parent re-creating this view on every
+    /// engine update; a fresh timer per re-creation never reached its first tick.
+    @State private var timer = Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()
     @State private var previewImage: NSImage?
     /// Re-creating the ripple view (via .id) on each fire re-runs its
     /// onAppear animation, giving us a one-shot ripple without timers.
@@ -199,7 +202,7 @@ struct LivePreviewView: View {
                 }
                 .aspectRatio(previewImage.size.width / previewImage.size.height, contentMode: .fit)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .help("Most recent screen capture from the running automation — refreshes about once a second; the ripple marks where the latest fired action clicked")
+                .help("The latest picture of what the app is watching, updated about once a second. The red ripple marks where the last click landed.")
             } else {
                 MainEmptyState(
                     icon: "eye.slash",
@@ -208,7 +211,7 @@ struct LivePreviewView: View {
                         ? "Captures will appear here while running"
                         : "Press Start to see live captures"
                 )
-                .help("Live preview is empty — it fills with screenshots once the automation engine starts capturing")
+                .help("Nothing to show yet. Pictures appear here once you press Start.")
             }
         }
         .onReceive(timer) { _ in
@@ -242,8 +245,10 @@ struct LivePreviewView: View {
             )
             .opacity(visible ? 1.0 : 0.0)
             .animation(.easeInOut(duration: 0.25), value: appState.lastFiredPoint)
-            .help("Label and pixel coordinates of the most recently fired action — fades out about 1.2 seconds after the click")
+            .help("The name of the action that just fired and where it clicked. It fades away after about a second.")
     }
+
+    private static let previewLog = Logger(subsystem: "com.fastsoftware.mac-autoclicker", category: "preview")
 
     private func capture() {
         // Same path the engine uses: window-based targets need a resolved
@@ -258,10 +263,12 @@ struct LivePreviewView: View {
         case .region, .fullScreen:      needsWindow = false
         }
         if needsWindow && window == nil {
+            Self.previewLog.error("preview: target window not resolved (\(String(describing: target), privacy: .public))")
             previewImage = nil
             return
         }
         guard let cg = ScreenCapture.capture(for: target, resolvedWindow: window) else {
+            Self.previewLog.error("preview: capture returned nil (target=\(String(describing: target), privacy: .public))")
             previewImage = nil
             return
         }

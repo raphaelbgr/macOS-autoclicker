@@ -156,6 +156,7 @@ private struct RegionOverlaySwiftUIView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Cancel region selection")
+                    .help("Cancel and keep the previous target (Esc)")
                     .keyboardShortcut(.escape, modifiers: [])
                     .padding()
                 }

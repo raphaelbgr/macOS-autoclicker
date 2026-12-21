@@ -17,7 +17,7 @@ struct MacOSAutoClickerApp: App {
         WindowGroup(DesignTokens.Brand.name) {
             ContentView()
                 .environmentObject(appState)
-                .frame(minWidth: 1000, minHeight: 650)
+                .frame(minWidth: 1100, minHeight: 650)
                 .onAppear(perform: setupGlobalHotkey)
         }
         .windowToolbarStyle(.unified)
@@ -35,11 +35,15 @@ struct MacOSAutoClickerApp: App {
             }
 
             CommandGroup(replacing: .help) {
-                Button("\(DesignTokens.Brand.name) Help") { Self.open(Self.docsURL("README.md")) }
+                HelpMenuItem()
+                #if !MAS
                 Button("Permissions and Signing Guide") { Self.open(Self.docsURL("docs/permissions-and-signing.md")) }
                 Button("iPhone Mirroring Guide") { Self.open(Self.docsURL("docs/iphone-mirroring-guide.md")) }
+                #endif
                 Divider()
-                Button("Privacy Policy") { Self.open(Self.docsURL("README.md#privacy")) }
+                Button("Contact Support…") { SupportContact.compose() }
+                    .help("Write an email to \(SupportContact.address). It starts with your app version and macOS version.")
+                Button("Privacy Policy") { Self.open(Self.privacyURL) }
             }
 
             CommandMenu("Automation") {
@@ -59,6 +63,11 @@ struct MacOSAutoClickerApp: App {
         }
         .defaultSize(width: 1280, height: 800)
 
+        Window(HelpWindow.title, id: HelpWindow.id) {
+            HelpView()
+        }
+        .defaultSize(width: 980, height: 720)
+
         Settings {
             SettingsView(appState: appState)
         }
@@ -70,14 +79,32 @@ struct MacOSAutoClickerApp: App {
     }
     private static func open(_ url: URL) { NSWorkspace.shared.open(url) }
 
+    /// The privacy statement. The store edition points at the page registered in App Store Connect.
+    private static var privacyURL: URL {
+        #if MAS
+        return URL(string: "https://raphaelbgr.github.io/macOS-autoclicker/privacy.html")!
+        #else
+        return docsURL("README.md#privacy")
+        #endif
+    }
+
     /// Standard About panel (replaces the old Settings → About tab, D20) with the
     /// privacy statement App Store Review Guideline 5.1.1 expects inside the app.
     private static func showAboutPanel() {
         let credits = NSMutableAttributedString(
             string: "Native window, region and screen automation. All matching, OCR and click logic runs locally; the app makes no network connections.\n\n",
             attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor])
+        #if MAS
+        credits.append(NSAttributedString(string: "Privacy policy", attributes: [
+            .font: NSFont.systemFont(ofSize: 11), .link: privacyURL]))
+        #else
         credits.append(NSAttributedString(string: "Privacy and source", attributes: [
             .font: NSFont.systemFont(ofSize: 11), .link: URL(string: repoURL + "#privacy")!]))
+        #endif
+        credits.append(NSAttributedString(string: "\nSupport: ", attributes: [
+            .font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor]))
+        credits.append(NSAttributedString(string: SupportContact.address, attributes: [
+            .font: NSFont.systemFont(ofSize: 11), .link: URL(string: "mailto:\(SupportContact.address)")!]))
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
         NSApp.activate(ignoringOtherApps: true)
     }

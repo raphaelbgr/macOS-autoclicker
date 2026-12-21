@@ -32,7 +32,15 @@ final class ClickExecutor: @unchecked Sendable {
     /// preflight, which can lag a fresh grant until relaunch. Used by the
     /// onboarding so the status matches what the user actually granted.
     static var hasAccessibilityPermission: Bool {
+        #if MAS
+        // The App Sandbox has no full Accessibility (AXIsProcessTrusted). The
+        // sandboxed build only needs the event-posting privilege, which
+        // CGPreflightPostEventAccess reports (and which may lag a fresh grant
+        // until the app is relaunched).
+        return CGPreflightPostEventAccess()
+        #else
         return AXIsProcessTrusted()
+        #endif
     }
 
     @discardableResult

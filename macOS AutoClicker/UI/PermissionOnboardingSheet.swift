@@ -29,14 +29,12 @@ struct PermissionOnboardingSheet: View {
     /// Bound to MainWindow's overlay presentation, so setting this false
     /// actually hides the onboarding card.
     @Binding var isPresented: Bool
-    @State private var screenRecordingRequested = false
     @State private var accessibilityRequested = false
     @State private var automationRequested = false
     /// Cached permission status. Probed asynchronously on appear so the TCC
     /// calls (CGWindowListCopyWindowInfo / CGPreflightPostEventAccess) never
     /// run inside SwiftUI's synchronous body evaluation — those calls can
     /// block or trigger system prompts that stall the render under XCUITest.
-    @State private var screenRecordingGranted = false
     @State private var accessibilityGranted = false
     @State private var automationGranted = false
     /// Measured height of the scrolling content, so the card hugs its content
@@ -49,8 +47,32 @@ struct PermissionOnboardingSheet: View {
     /// Automation (Apple Events to System Events) matters only for the
     /// iPhone Mirroring preset (U20).
     private var needsAutomation: Bool {
+        #if MAS
+        // The sandboxed Mac App Store edition sends no Apple Events.
+        return false
+        #else
         if case .iphoneMirroring = appState.settings.target { return true }
         return false
+        #endif
+    }
+
+    /// Row title for the second permission. The sandboxed edition only posts
+    /// mouse events (the event-posting privilege), so it does not call this
+    /// "Accessibility" feature access.
+    private var inputPermissionTitle: String {
+        #if MAS
+        return "Mouse Control"
+        #else
+        return "Accessibility"
+        #endif
+    }
+
+    private var inputPermissionDescription: String {
+        #if MAS
+        return "Allow \(brand) to control your mouse, only where you tell it to click (Privacy & Security > Accessibility)."
+        #else
+        return "Send synthetic clicks to the target window."
+        #endif
     }
 
     var body: some View {
@@ -101,23 +123,12 @@ struct PermissionOnboardingSheet: View {
             header
 
             permissionRow(
-                icon: "rectangle.dashed.badge.record",
-                title: "Screen Recording",
-                description: "Capture the window or region you want to automate.",
-                granted: screenRecordingGranted,
-                actionTitle: "Open Settings",
-                action: requestScreenRecording,
-                needsRestart: screenRecordingRequested
-            )
-
-            permissionRow(
                 icon: "hand.tap.fill",
-                title: "Accessibility",
-                description: "Send synthetic clicks to the target window.",
+                title: inputPermissionTitle,
+                description: inputPermissionDescription,
                 granted: accessibilityGranted,
                 actionTitle: "Request Access",
-                action: requestAccessibility,
-                needsRestart: false
+                action: requestAccessibility
             )
 
             if needsAutomation {
@@ -127,8 +138,7 @@ struct PermissionOnboardingSheet: View {
                     description: "Let \(brand) send Home, App Switcher and Spotlight commands to iPhone Mirroring through System Events.",
                     granted: automationGranted,
                     actionTitle: "Request Access",
-                    action: requestAutomation,
-                    needsRestart: false
+                    action: requestAutomation
                 )
             }
 
@@ -146,10 +156,10 @@ struct PermissionOnboardingSheet: View {
                 .font(.system(size: DesignTokens.Size.emptyIcon))
                 .foregroundStyle(.tint)
                 .accessibilityHidden(true)
-            Text(needsAutomation ? "Three permissions to enable" : "Two permissions to enable")
+            Text(needsAutomation ? "Two permissions to enable" : "One permission to enable")
                 .font(DesignTokens.TypeRamp.pageTitle)
                 .help("Every permission listed here is required; none is optional")
-            Text("\(brand) needs these to capture windows and send clicks. Everything runs on your Mac — no data ever leaves your system.")
+            Text("\(brand) needs this to send clicks. You choose what to watch in the macOS window picker, so no screen permission is needed. Everything runs on your Mac — no data ever leaves your system.")
                 .font(DesignTokens.TypeRamp.instruction)
                 .foregroundStyle(DesignTokens.Text.secondary)
                 .multilineTextAlignment(.center)
@@ -174,7 +184,7 @@ struct PermissionOnboardingSheet: View {
             }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("onboardingSkipButton")
-            .help("Close this screen for now. Capture and clicking will not work until both permissions are granted")
+            .help("Close this screen for now. Clicking will not work until the permission is granted")
             Button("Continue") {
                 hasCompleted = true
                 isPresented = false
@@ -182,7 +192,7 @@ struct PermissionOnboardingSheet: View {
             .buttonStyle(.borderedProminent)
             .disabled(!allGranted)
             .accessibilityIdentifier("onboardingDoneButton")
-            .help(allGranted ? "Both permissions are granted. Close this setup screen"
+            .help(allGranted ? "Every permission is granted. Close this setup screen"
                              : "Available once every permission above is granted")
         }
         .padding(.horizontal, DesignTokens.Spacing.s)
@@ -190,7 +200,7 @@ struct PermissionOnboardingSheet: View {
     }
 
     private var allGranted: Bool {
-        screenRecordingGranted && accessibilityGranted && (!needsAutomation || automationGranted)
+        accessibilityGranted && (!needsAutomation || automationGranted)
     }
 
     /// Probe TCC permissions on a background thread so the main thread (which
@@ -199,11 +209,9 @@ struct PermissionOnboardingSheet: View {
     private func probePermissions() {
         let checkAutomation = needsAutomation
         DispatchQueue.global(qos: .userInitiated).async {
-            let sr = ScreenCapture.hasScreenRecordingPermission
             let ax = ClickExecutor.hasAccessibilityPermission
-            let au = checkAutomation ? Self.automationStatus(prompt: false) == noErr : false
+            let au = checkAutomation ? Self.automationGranted() : false
             DispatchQueue.main.async {
-                screenRecordingGranted = sr
                 accessibilityGranted = ax
                 automationGranted = au
             }
@@ -212,15 +220,25 @@ struct PermissionOnboardingSheet: View {
 
     /// Apple Events permission for System Events (the app iPhone Mirroring
     /// commands are sent through). `prompt: false` never shows a dialog.
+    private nonisolated static func automationGranted() -> Bool {
+        #if MAS
+        return false
+        #else
+        return automationStatus(prompt: false) == noErr
+        #endif
+    }
+
+    #if !MAS
     private nonisolated static func automationStatus(prompt: Bool) -> OSStatus {
         let target = NSAppleEventDescriptor(bundleIdentifier: "com.apple.systemevents")
         guard let desc = target.aeDesc else { return OSStatus(procNotFound) }
         return AEDeterminePermissionToAutomateTarget(desc, typeWildCard, typeWildCard, prompt)
     }
+    #endif
 
-    /// Quit and relaunch. Screen Recording (and a stale grant after an app
-    /// update) only take effect on a fresh launch, so this opens a new instance
-    /// and terminates the current one.
+    /// Quit and relaunch. A stale grant after an app update only takes effect
+    /// on a fresh launch, so this opens a new instance and terminates the
+    /// current one.
     private func relaunchApp() {
         let url = Bundle.main.bundleURL
         let config = NSWorkspace.OpenConfiguration()
@@ -228,15 +246,6 @@ struct PermissionOnboardingSheet: View {
         NSWorkspace.shared.openApplication(at: url, configuration: config) { _, _ in
             DispatchQueue.main.async { NSApp.terminate(nil) }
         }
-    }
-
-    private func requestScreenRecording() {
-        // TCC requires the user to manually toggle in System Settings.
-        // Triggering a capture attempt prompts the system to show the dialog
-        // for the first time, then we deep-link.
-        _ = ScreenCapture.listWindows()
-        screenRecordingRequested = true
-        openSystemSettings("Privacy & Security", paneID: "com.apple.preference.security?Privacy_ScreenCapture")
     }
 
     private func requestAccessibility() {
@@ -247,9 +256,11 @@ struct PermissionOnboardingSheet: View {
 
     private func requestAutomation() {
         automationRequested = true
+        #if !MAS
         DispatchQueue.global(qos: .userInitiated).async {
             _ = Self.automationStatus(prompt: true)
         }
+        #endif
         openSystemSettings("Privacy & Security", paneID: "com.apple.preference.security?Privacy_Automation")
     }
 
@@ -263,7 +274,7 @@ struct PermissionOnboardingSheet: View {
 
     /// Path of the running .app bundle and its inner executable. Shown so the
     /// user can find the exact binary macOS needs added to the Accessibility
-    /// and Screen Recording lists via the `+` flow in System Settings.
+    /// list via the `+` flow in System Settings.
     private var bundlePath: String { Bundle.main.bundlePath }
     private var bundleFileName: String { Bundle.main.bundleURL.lastPathComponent }
     private var executablePath: String? { Bundle.main.executableURL?.path }
@@ -275,7 +286,7 @@ struct PermissionOnboardingSheet: View {
                 .font(DesignTokens.TypeRamp.section)
                 .help("If macOS doesn’t list this app in Privacy & Security, add it by its exact file path")
 
-            Text("If “\(brand)” isn’t already shown in the Accessibility or Screen Recording list, add it using the exact path below:")
+            Text("If “\(brand)” isn’t already shown in the Accessibility list, add it using the exact path below:")
                 .font(DesignTokens.TypeRamp.instruction)
                 .foregroundStyle(DesignTokens.Text.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -362,8 +373,7 @@ struct PermissionOnboardingSheet: View {
     /// macOS binds a permission grant to a specific version of the app's code
     /// signature. After the app updates — or if a grant goes stale — the switch
     /// can read "on" while the current build is still denied, until the user
-    /// toggles it off and on again. Collapsed by default; the Screen Recording
-    /// row carries the primary "Restart to finish" action (U10).
+    /// toggles it off and on again. Collapsed by default.
     @ViewBuilder
     private var troubleshooting: some View {
         DisclosureGroup(isExpanded: $troubleshootingExpanded) {
@@ -372,10 +382,10 @@ struct PermissionOnboardingSheet: View {
                     .foregroundStyle(DesignTokens.Text.warning)
                     .fixedSize(horizontal: false, vertical: true)
                     .help("A stale entry (pointing at an old build) can silently fail even when the switch looks on — remove and re-add it")
-                Text("Screen Recording only takes effect after a restart, and a grant can go stale after the app updates. Quit and reopen — or in System Settings toggle the permission OFF and back ON to re-authorize it.")
+                Text("A grant can go stale after the app updates, and a new grant can need a restart. Quit and reopen — or in System Settings toggle the permission OFF and back ON to re-authorize it.")
                     .foregroundStyle(DesignTokens.Text.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .help("Screen Recording is checked at launch, so a newly granted toggle needs a restart to register")
+                    .help("The permission is checked at launch, so a newly granted toggle can need a restart to register")
                 Button {
                     relaunchApp()
                 } label: {
@@ -384,7 +394,7 @@ struct PermissionOnboardingSheet: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 .accessibilityIdentifier("onboardingQuitReopenButton")
-                .help("Quit this app and immediately launch a fresh copy so a new Screen Recording grant takes effect")
+                .help("Quit this app and immediately launch a fresh copy so a new grant takes effect")
             }
             .font(DesignTokens.TypeRamp.instruction)
             .padding(.top, DesignTokens.Spacing.s)
@@ -411,8 +421,7 @@ struct PermissionOnboardingSheet: View {
     private func permissionRow(
         icon: String, title: String, description: String,
         granted: Bool,
-        actionTitle: String, action: @escaping () -> Void,
-        needsRestart: Bool
+        actionTitle: String, action: @escaping () -> Void
     ) -> some View {
         HStack(spacing: DesignTokens.Spacing.m) {
             Image(systemName: icon)
@@ -431,48 +440,39 @@ struct PermissionOnboardingSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .help("What the app can do once this permission is on")
             }
+            // The text column takes the free width and wraps; the status column
+            // below keeps its natural size, so "Granted" is never squeezed.
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            Spacer(minLength: DesignTokens.Spacing.s)
-
-            if granted {
-                Label("Granted", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(DesignTokens.Text.success)
-                    .font(DesignTokens.TypeRamp.instruction)
-                    .labelStyle(.titleAndIcon)
-                    .help("macOS confirmed this permission is active for the current app build")
-            } else {
-                VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xs) {
-                    Text("Not granted")
-                        .font(DesignTokens.TypeRamp.instruction)
-                        .foregroundStyle(DesignTokens.Text.secondary)
-                    if needsRestart {
-                        // Screen Recording was toggled in System Settings but this
-                        // process still reads "denied": macOS applies the grant on
-                        // the next launch, so the restart is the primary action (U10).
-                        Button {
-                            relaunchApp()
-                        } label: {
-                            Label("Restart to finish", systemImage: "arrow.clockwise")
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
-                        .accessibilityIdentifier("onboardingRestartToFinishButton")
-                        .help("Granted it in System Settings? Quit and reopen so macOS applies the Screen Recording grant")
-                        Button(actionTitle, action: action)
-                            .buttonStyle(.link)
-                            .controlSize(.small)
-                            .help("Opens System Settings at the right pane so you can flip this permission on")
-                    } else {
-                        Button(actionTitle, action: action)
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .help("Opens System Settings at the right pane so you can flip this permission on")
-                    }
-                }
-            }
+            statusColumn(granted: granted, actionTitle: actionTitle, action: action)
+                .fixedSize()
         }
         .padding(.vertical, DesignTokens.Spacing.xs)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder
+    private func statusColumn(
+        granted: Bool, actionTitle: String, action: @escaping () -> Void
+    ) -> some View {
+        if granted {
+            Label("Granted", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(DesignTokens.Text.success)
+                .font(DesignTokens.TypeRamp.instruction)
+                .labelStyle(.titleAndIcon)
+                .help("macOS confirmed this permission is active for the current app build")
+        } else {
+            VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xs) {
+                Text("Not granted")
+                    .font(DesignTokens.TypeRamp.instruction)
+                    .foregroundStyle(DesignTokens.Text.secondary)
+                Button(actionTitle, action: action)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Opens System Settings at the right pane so you can flip this permission on")
+            }
+        }
     }
 }
 

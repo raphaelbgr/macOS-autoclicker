@@ -1,0 +1,82 @@
+{
+  "output": "07-projects.png",
+  "size": [
+    2880,
+    1800
+  ],
+  "background": {
+    "image": "@ART@/bg-4-scan-lines.jpg",
+    "gradient": [
+      "#2A2D34",
+      "#17191E"
+    ],
+    "darken": 0.5,
+    "blur": 8
+  },
+  "headline": {
+    "text": "Keep every setup as a project",
+    "size": 116,
+    "color": "#FFFFFF",
+    "y": 110,
+    "weight": "bold"
+  },
+  "subheadline": {
+    "text": "Rename, import and export. The log shows every match and click.",
+    "size": 52,
+    "color": "#C9D3E3",
+    "y": 262,
+    "weight": "medium"
+  },
+  "windows": [
+    {
+      "image": "@RAW@/main-f7-context.png",
+      "x": 358,
+      "y": 358,
+      "width": 2156,
+      "cornerRadius": 0,
+      "shadow": false
+    }
+  ],
+  "callouts": [
+    {
+      "window": 0,
+      "sourceRect": [
+        60,
+        240,
+        470,
+        230
+      ],
+      "zoom": 1.5,
+      "dest": [
+        100,
+        1000
+      ],
+      "cornerRadius": 28,
+      "borderColor": "#FFFFFF",
+      "borderWidth": 6,
+      "connector": true,
+      "highlight": true,
+      "label": "Rename, export, delete"
+    },
+    {
+      "window": 0,
+      "sourceRect": [
+        1477,
+        1043,
+        730,
+        207
+      ],
+      "zoom": 1.1,
+      "dest": [
+        2120,
+        500
+      ],
+      "cornerRadius": 28,
+      "borderColor": "#FFFFFF",
+      "borderWidth": 6,
+      "connector": true,
+      "highlight": true,
+      "label": "Every click is logged"
+    }
+  ]
+}

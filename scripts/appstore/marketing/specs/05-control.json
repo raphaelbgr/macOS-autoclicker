@@ -1,0 +1,70 @@
+{
+  "output": "05-control.png",
+  "size": [
+    2880,
+    1800
+  ],
+  "background": {
+    "image": "@ART@/bg-5-glass-waves.jpg",
+    "gradient": [
+      "#2A2D34",
+      "#17191E"
+    ],
+    "darken": 0.35,
+    "blur": 0
+  },
+  "headline": {
+    "text": "You stay in control",
+    "size": 116,
+    "color": "#FFFFFF",
+    "y": 110,
+    "weight": "bold"
+  },
+  "subheadline": {
+    "text": "Auto-stop after clicks or time. Emergency stop from any app.",
+    "size": 52,
+    "color": "#C9D3E3",
+    "y": 262,
+    "weight": "medium"
+  },
+  "windows": [
+    {
+      "image": "@RAW@/main-app-stopped.png",
+      "x": 400,
+      "y": 400,
+      "width": 2080,
+      "cornerRadius": 26,
+      "shadow": true
+    },
+    {
+      "image": "@RAW@/main-f5-settings.png",
+      "x": 1330,
+      "y": 900,
+      "width": 1400,
+      "cornerRadius": 0,
+      "shadow": false
+    }
+  ],
+  "callouts": [
+    {
+      "window": 1,
+      "sourceRect": [
+        60,
+        350,
+        560,
+        110
+      ],
+      "zoom": 1.5,
+      "dest": [
+        140,
+        1250
+      ],
+      "cornerRadius": 28,
+      "borderColor": "#FFFFFF",
+      "borderWidth": 6,
+      "connector": true,
+      "highlight": true,
+      "label": "Control-Option-Command-S"
+    }
+  ]
+}

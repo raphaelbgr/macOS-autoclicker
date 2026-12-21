@@ -1,0 +1,82 @@
+{
+  "output": "06-private.png",
+  "size": [
+    2880,
+    1800
+  ],
+  "background": {
+    "image": "@ART@/bg-3-desk-ambience.jpg",
+    "gradient": [
+      "#2A2D34",
+      "#17191E"
+    ],
+    "darken": 0.5,
+    "blur": 24
+  },
+  "headline": {
+    "text": "Private. Nothing leaves your Mac.",
+    "size": 116,
+    "color": "#FFFFFF",
+    "y": 110,
+    "weight": "bold"
+  },
+  "subheadline": {
+    "text": "No account, no tracking, no network. One permission, clearly explained.",
+    "size": 52,
+    "color": "#C9D3E3",
+    "y": 262,
+    "weight": "medium"
+  },
+  "windows": [
+    {
+      "image": "@RAW@/onboarding.png",
+      "x": 400,
+      "y": 400,
+      "width": 2080,
+      "cornerRadius": 26,
+      "shadow": true
+    }
+  ],
+  "callouts": [
+    {
+      "window": 0,
+      "sourceRect": [
+        860,
+        368,
+        800,
+        70
+      ],
+      "zoom": 1.05,
+      "dest": [
+        100,
+        1150
+      ],
+      "cornerRadius": 28,
+      "borderColor": "#FFFFFF",
+      "borderWidth": 6,
+      "connector": true,
+      "highlight": true,
+      "label": "On-device only"
+    },
+    {
+      "window": 0,
+      "sourceRect": [
+        860,
+        515,
+        810,
+        290
+      ],
+      "zoom": 0.95,
+      "dest": [
+        2100,
+        430
+      ],
+      "cornerRadius": 28,
+      "borderColor": "#FFFFFF",
+      "borderWidth": 6,
+      "connector": true,
+      "highlight": true,
+      "label": "Mouse Control granted"
+    }
+  ]
+}

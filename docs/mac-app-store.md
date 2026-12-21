@@ -117,3 +117,56 @@ Researched 2026-12-10. Sources are Apple primary sources unless labeled otherwis
 6. **2.5.14 indicator.** The app must clearly show when it is capturing the screen (E21).
 7. **Legacy import regression** in the sandbox: absolute screenshot paths are silently skipped (Project.swift `try?`).
 8. **TCC friction:** grants are tied to the signature. MAS and Developer ID builds don't share grants (E30). Users of both must grant twice.
+
+## 7. Implemented (2026-12-11) and sandbox test evidence
+
+### What exists now
+
+| Item | Where |
+|---|---|
+| `Release-MAS` configuration (project, app, unit tests, UI tests) and scheme `macOS AutoClicker (MAS)` | `project.pbxproj`, `xcshareddata/xcschemes/` |
+| App target settings in `Release-MAS`: entitlements `MacOSAutoClicker-MAS.entitlements` (sandbox + user-selected read/write, nothing else), `SWIFT_ACTIVE_COMPILATION_CONDITIONS = MAS`, `DEVELOPMENT_TEAM = H3425WJ3TM`, automatic signing, `MACOSX_DEPLOYMENT_TARGET = 14.0`, hardened runtime, `PRODUCT_NAME = "OCR AutoClicker"` (bundle `OCR AutoClicker.app`; `PRODUCT_MODULE_NAME` stays `macOS_AutoClicker`; bundle id unchanged). Debug and Release keep the old product name. | `project.pbxproj` |
+| Version 1.0 from `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in every configuration | `Info.plist` |
+| `PrivacyInfo.xcprivacy` (no tracking, no collected data, UserDefaults `CA92.1`) in the app resources | `App/` |
+| `NSAppleEventsUsageDescription` removed from the MAS bundle by a build phase that runs after `Info.plist` processing, only when `CONFIGURATION == Release-MAS` | build phase "Strip Apple Events usage key (MAS)" |
+| `#if MAS`: no AppleScript / System Events code, no `AEDeterminePermissionToAutomateTarget`, no AX raise, no `CGWindowListCreateImage`; permission check is `CGPreflightPostEventAccess`; onboarding row reads "Mouse Control" and has no Automation row (bundle path, Reveal in Finder, Copy Path and the + / ⌘⇧G steps stay) | `ScreenCapture`, `ClickExecutor`, `IPhoneMirroringController`, `AutomationEngine`, `PermissionOnboardingSheet` |
+| `ActionType.isAvailableInThisBuild` / `availableCases`: open_app and close_app are unavailable in MAS; old files still decode and the engine skips such actions with a warning | `Models/ClickAction.swift` |
+| Screen Recording guard: every capture entry point returns nil while `CGPreflightScreenCaptureAccess()` is false; `listWindows` uses the non-prompting CGWindowList path then; `CGRequestScreenCaptureAccess()` is called only by the onboarding button; `ScreenCapture.blockedWithoutPermission` counts skipped calls | `Engine/ScreenCapture.swift` |
+| `scripts/appstore/mas-build-check.sh` prints `MAS_BUILD_OK` after checking sandbox true, no apple-events entitlement, no temporary exception, no Apple Events usage key, minimum macOS 14.0, version 1.0, bundled privacy manifest, and no AppleScript symbols in the binary | `scripts/appstore/` |
+
+Not done: `container-migration.plist`, the legacy absolute-path import prompt, the privacy-policy link, and the keyboard-shortcut replacement for the iPhone Mirroring menu commands. The document's earlier rows for them still apply.
+
+### Build check
+
+`MAS_BUILD_OK` for `OCR AutoClicker.app` (ad-hoc signed; `CFBundleName` and `CFBundleDisplayName` read back as "OCR AutoClicker"; `get-task-allow` is added by ad-hoc signing and is absent from a distribution signature).
+
+### Unit tests
+
+`Executed 92 tests, with 1 test skipped and 0 failures`, `XCTEST_EXIT=0`, both for the standard build and for `SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG MAS'`. The skip is the in-process E2E that needs Screen Recording inside XCTest. New: `MasFlavorTests` (build-flavor behavior) and `ScreenCaptureGuardTests` (no capture backend is invoked when the probe says no).
+
+### Sandbox E2E (risk 2 above: is capture of another app's window possible in the sandbox?)
+
+Method: the app's own `ScreenCapture`, `ClickExecutor`, `AutomationEngine` and `ClickGuard` sources, compiled with `-D MAS`, packaged as a minimal `.app` (own bundle id), ad-hoc signed with `MacOSAutoClicker-MAS.entitlements`, and launched directly from the shell (so TCC responsibility stays with the shell that already holds the grants; the question is what the sandbox blocks). A separate unsandboxed host process owns the windows and counts the clicks it really receives. Three variants: standard build unsandboxed (control), MAS code unsandboxed (negative control for the proof), MAS code sandboxed.
+
+Sandbox proof (sandboxed run): `NSHomeDirectory() = ~/Library/Containers/<driver bundle id>/Data`, `APP_SANDBOX_CONTAINER_ID` set, listing the real home directory and writing a file in it both denied, `codesign` shows `app-sandbox` true. The unsandboxed MAS-code run shows the real home, no container id, and both operations allowed.
+
+Result `MAS_E2E_OK`, identical in all three variants:
+- (a) ScreenCaptureKit captured the other process's window (720x240 px for a 360x120 pt window, mean RGB (49,209,89) = the host's green) and a region capture.
+- (b) The engine fired 14 interval clicks plus 4 (stopAfterFires=4, finished `completed`) and one direct `ClickExecutor` click; the host received 19 clicks, exactly 14 + 4 + 1.
+- The sandbox did not block capture or posted clicks. Both TCC permissions were granted to the shell: screen recording and post-event were true inside the sandbox.
+
+### Activation (c): NOT confirmed, limited in the sandbox
+
+Nine runs (3 per variant), cover window above the target, `ScreenCapture.bringToFront` (MAS: `NSRunningApplication.activate` only):
+
+| Variant | `bringToFront` returned | host became frontmost app | target window on top | clicks on target after the engine ran |
+|---|---|---|---|---|
+| standard, unsandboxed (AX raise available) | true x3 | yes x3 | yes x3 | 10 each |
+| MAS code, unsandboxed | true x3 | yes x3 | no x3 | 0 (skipped with a warning) |
+| MAS code, sandboxed | false x3 | no x3 | no x3 | 0 (skipped with a warning) |
+
+So in the sandbox, `NSRunningApplication.activate` did not bring a separate process's app forward from this launch context, while the same code unsandboxed did. Reasons not measured: macOS 14 cooperative activation, a missing user-activation event for the launching process, or sandbox policy. Consequence: if the target window is covered by another app, the MAS build skips the click and logs the existing "Click skipped ... Bring the target window to the front" warning; it never clicks the wrong window. The user must raise the target window themselves. This was tested with an accessory-app borderless host; a regular app launched by the user may behave differently (UNVERIFIED).
+
+### Screen Recording prompt measurement
+
+Counting `showing the prompt for com.fastsoftware.mac-autoclicker` lines (tccd, subsystem `com.apple.TCC`) across one run of the UI smoke suite: 13 lines on the old code (13 tests), 16 lines on the fixed code (16 tests). The count tracks app launches, not capture: each is a `TCCAccessLaunchDisclosurePromptIfNeeded` request from the launching process, so the guard does not change it. What the guard did change: Screen Recording requests with `preflight=no` (the ones that can show the capture dialog) went from 13 to 0 in the same suites; the remaining 33 are `preflight=yes` checks, which never prompt. Whether the launch-disclosure line produces a visible dialog is UNVERIFIED.

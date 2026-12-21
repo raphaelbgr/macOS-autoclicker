@@ -59,7 +59,7 @@ final class AppState: ObservableObject {
 
     /// Derived from `status` + `automationRunning`; the one source for the pill.
     var statusKind: StatusKind {
-        if status.hasPrefix("Error") || status.hasPrefix("Choose") || status.hasPrefix("Import failed")
+        if status.hasPrefix("Error") || status.hasPrefix("Choose") || status.hasPrefix("Pick ") || status.hasPrefix("Import failed")
             || status.hasPrefix("Export failed") { return .error }
         if automationRunning && status.hasPrefix("Matched") { return .matched }
         return automationRunning ? .running : .idle
@@ -93,7 +93,19 @@ final class AppState: ObservableObject {
 
     let logger = AppLogger()
 
-    init() {
+    // MARK: - Capture session
+
+    /// The system-picker capture session. Frames only flow while a run or a
+    /// Capture Now holds it.
+    let picker: PickerCapture
+    /// This app state currently holds one `acquire()` of the picker for a run.
+    private var holdsPicker = false
+
+    init(picker: PickerCapture = .shared) {
+        self.picker = picker
+        picker.onFailure = { [weak self] message in
+            Task { @MainActor in self?.handlePickerFailure(message) }
+        }
         do {
             try AppPersistence.current.handleLaunchArguments()
         } catch {
@@ -115,6 +127,13 @@ final class AppState: ObservableObject {
             try? p.saveSettings(ProjectSettings())
             loadProjectList()
         }
+        // UI-test hook: `-uitest-seed demo` adds a realistic sample project
+        // (used for the Help screenshots).
+        if DemoSeed.isRequested {
+            DemoSeed.install()
+            loadProjectList()
+            AppPersistence.current.defaults.set(DemoSeed.projectName, forKey: Self.lastProjectKey)
+        }
         if projects.isEmpty {
             // Seed a default project so the UI has something to show.
             let p = Project(name: "My First Project")
@@ -131,6 +150,7 @@ final class AppState: ObservableObject {
         // Mirror logger entries into @Published for SwiftUI.
         // (We keep the AppLogger as the source of truth for file output.)
         logger.startFileLogging(in: logsDirectory())
+        if DemoSeed.isRequested { DemoSeed.decorate(self) }
     }
 
     // MARK: - Project selection / creation
@@ -150,8 +170,15 @@ final class AppState: ObservableObject {
         lastSavedAt = nil
         let p = Project(name: name)
         settings = p.loadSettings()
+        let usable = settings.target.normalizedForThisBuild
+        let fellBack = settings.target.enablesIOSActions && !usable.enablesIOSActions
+        if fellBack { settings.target = usable }
         timeline = p.loadTimeline() ?? Timeline(name: name)
         similarities.removeAll()
+        // MAS only: a project saved with iPhone Mirroring opens on Window instead.
+        if fellBack {
+            logEntries = [LogEntry("iPhone Mirroring isn't available in this edition. The target was switched to Window; choose a window to continue.", category: .warning)]
+        }
         lastFiredIndex = nil
         status = "Idle"
     }
@@ -466,12 +493,6 @@ final class AppState: ObservableObject {
             return
         }
         let project = Project(name: name)
-        let inputs = EngineInputs(
-            project: project,
-            settings: settings,
-            timeline: timeline,
-            referenceImages: loadReferenceImages(for: project)
-        )
         automationRunning = true
         status = "Starting…"
 
@@ -484,8 +505,39 @@ final class AppState: ObservableObject {
                 await self.handle(event)
             }
         }
-        // Spawns the engine loop.
-        Task { await engine.start(inputs) }
+        // Make sure the system picker has handed over what the target needs
+        // (it shows the picker first when this launch has no selection), start
+        // the frames, then spawn the engine loop.
+        Task { @MainActor in
+            if picker.needsPicking(for: settings.target) {
+                status = "Waiting for your choice in the macOS picker…"
+                let chosen = await choosePickerContent()
+                if chosen == nil || picker.needsPicking(for: settings.target) {
+                    stopAutomation()
+                    status = "Pick the window again"
+                    logger.warning(chosen == nil
+                        ? "Nothing was chosen in the macOS picker, so the run did not start."
+                        : "That choice does not match the target (for a region, choose the display it is on), so the run did not start.")
+                    return
+                }
+            }
+            guard automationRunning else { return }   // stopped while the picker was open
+            guard await picker.acquire() else {
+                stopAutomation()
+                status = "Pick the window again"
+                logger.warning("No picture arrived from the chosen window. Choose it again.")
+                return
+            }
+            holdsPicker = true
+            guard automationRunning else { releasePicker(); return }
+            let inputs = EngineInputs(
+                project: project,
+                settings: settings,
+                timeline: timeline,
+                referenceImages: loadReferenceImages(for: project)
+            )
+            await engine.start(inputs)
+        }
     }
 
     func stopAutomation() {
@@ -493,6 +545,51 @@ final class AppState: ObservableObject {
         automationRunning = false
         engineTask?.cancel()
         engineTask = nil
+        releasePicker()
+    }
+
+    /// Give the picker's stream back (the menu-bar sharing indicator goes away).
+    private func releasePicker() {
+        guard holdsPicker else { return }
+        holdsPicker = false
+        picker.release()
+    }
+
+    // MARK: - System picker
+
+    /// Show the macOS picker for what the current target needs and adopt the
+    /// choice into the saved target (window id, display). Returns the choice,
+    /// nil when the user cancelled.
+    @MainActor
+    func choosePickerContent() async -> PickedContent? {
+        let target = settings.target
+        guard let picked = await picker.choose(PickerCapture.mode(for: target)) else {
+            logger.info("No window chosen",
+                        details: "The picker was cancelled, failed to open, or got no answer. If macOS shows that this app is already sharing, click Stop Sharing in its panel, then choose again.")
+            status = "No window chosen"
+            return nil
+        }
+        var s = settings
+        switch target {
+        case .window:
+            if picked.kind == .window { s.target = .window(owner: picked.ownerName, windowID: picked.windowID) }
+        case .fullScreen:
+            if picked.kind == .display { s.target = .fullScreen(picked.displayID) }
+        case .iphoneMirroring, .region:
+            break
+        }
+        if s.target != settings.target { setSettings(s) }
+        let rect = picked.kind == .window ? PickerCapture.liveWindow(id: picked.windowID)?.frame : nil
+        logger.info("Chosen in the macOS picker: \(picked.summary)",
+                    details: (rect.map { "window bounds read from the window server: \(Int($0.minX)),\(Int($0.minY)) \(Int($0.width))x\(Int($0.height)); " } ?? "") + "CGPreflightScreenCaptureAccess=\(CGPreflightScreenCaptureAccess())")
+        return picked
+    }
+
+    /// The capture stream failed or its target went away: say so, stop the run.
+    func handlePickerFailure(_ message: String) {
+        logger.warning(message)
+        if automationRunning { stopAutomation() }
+        status = "Pick the window again"
     }
 
     /// Handle an engine event on the main actor — mutate @Published state.
@@ -533,9 +630,14 @@ final class AppState: ObservableObject {
                     }
                 }
             }
-            logger.click("Action #\(index + 1)", details: reason)
+            // The activity log's single line per executed click (the engine
+            // reports it through .actionFired only after the click went out).
+            let firedName = timeline.actions.indices.contains(index) && !timeline.actions[index].label.isEmpty
+                ? timeline.actions[index].label : "Action #\(index + 1)"
+            logger.click("Fired: \(firedName)", details: reason)
         case .finished(let reason):
             automationRunning = false
+            releasePicker()
             switch reason {
             case .userStopped:  status = "Stopped"
             case .completed:

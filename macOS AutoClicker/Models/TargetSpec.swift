@@ -109,6 +109,15 @@ indirect enum TargetSpec: Codable, Hashable, Sendable {
         return false
     }
 
+    /// The target to use in this edition. The store edition has no iPhone Mirroring
+    /// preset, so a saved one falls back to an (unchosen) window target.
+    var normalizedForThisBuild: TargetSpec {
+        #if MAS
+        if case .iphoneMirroring = self { return ProjectSettings.defaultTarget }
+        #endif
+        return self
+    }
+
     /// Whether this target enables the iOS app-lifecycle actions
     /// (Home, App Switcher, Spotlight, Open/Close App).
     var enablesIOSActions: Bool {

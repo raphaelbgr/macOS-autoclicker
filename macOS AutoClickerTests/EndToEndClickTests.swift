@@ -3,7 +3,7 @@ import ApplicationServices
 import CoreGraphics
 import XCTest
 
-/// Real end-to-end: AppKit window + NSButton -> the app's own ScreenCapture
+/// Real end-to-end: AppKit window + NSButton -> a captured image of it
 /// -> locate the button in the captured pixels -> the app's own coordinate
 /// mapping + ClickExecutor -> assert the button action fired.
 final class EndToEndClickTests: XCTestCase {
@@ -71,19 +71,23 @@ final class EndToEndClickTests: XCTestCase {
         defer { win.orderOut(nil); win.close() }
         spin(1.0)
 
-        // 1. Resolve + capture via the app's own ScreenCapture (off the main thread).
+        // 1. Resolve + capture the window (off the main thread).
         let wid = CGWindowID(win.windowNumber)
         var captured: CapturedWindow?
         var image: CGImage?
         let done = expectation(description: "capture")
         DispatchQueue.global().async {
-            captured = ScreenCapture.listWindows(excludingOwnPID: -1).first { $0.windowID == wid }
-            if let c = captured { image = ScreenCapture.captureWindow(c) }
+            // The app captures only through the system picker, which a test cannot drive:
+            // read this test's own window straight from the window server instead.
+            captured = PickerCapture.liveWindow(id: wid)
+            if captured != nil {
+                image = CGWindowListCreateImage(.null, [.optionIncludingWindow], wid, [.boundsIgnoreFraming])
+            }
             done.fulfill()
         }
         wait(for: [done], timeout: 20)
-        let cw = try XCTUnwrap(captured, "test window not enumerated by ScreenCapture (\(tcc))")
-        let img = try XCTUnwrap(image, "ScreenCapture.captureWindow returned nil although screenRecording=\(screen)")
+        let cw = try XCTUnwrap(captured, "test window not found in the window server list (\(tcc))")
+        let img = try XCTUnwrap(image, "window image came back nil although screenRecording=\(screen)")
         print("[E2E] window frame(points)=\(cw.frame) capture(pixels)=\(img.width)x\(img.height)")
 
         // 2. Find the button in capture pixel space == the app's action x/y space.

@@ -28,16 +28,12 @@ struct ActionEditorSheet: View {
     @State private var detectedTexts: [String] = []
     /// Scratch input for the "Add custom text" OCR row; cleared on each add.
     @State private var customOCRText: String = ""
-    /// Screen Recording permission, probed on appear / app activation instead
-    /// of inside `body` (the TCC call is not free). Starts true so the button
-    /// is not flashed disabled before the first probe.
-    @State private var screenRecordingGranted = true
     /// Result line of the last "Test match now" run.
     @State private var testResult: (text: String, ok: Bool)?
     @State private var isTesting = false
 
     /// Sheet sizing: width is fixed; height flexes so the sheet fits the
-    /// minimum main window (1000x650) with the footer always visible.
+    /// minimum main window (1100x650) with the footer always visible.
     private enum Layout {
         static let width: CGFloat = 680
         static let minHeight: CGFloat = 420
@@ -172,8 +168,9 @@ struct ActionEditorSheet: View {
             HStack {
                 Text(editIndex == nil ? "Add Action" : "Edit Action")
                     .font(.headline)
-                    .help("Create a new click action or change the one currently being edited")
+                    .help("Create a new action, or change the one you are editing")
                 Spacer()
+                HelpButton(guide: .addAction, tooltip: "Open the help guide for adding an action")
             }
             .padding(.horizontal)
             .padding(.vertical, DesignTokens.Spacing.m)
@@ -183,7 +180,7 @@ struct ActionEditorSheet: View {
             Form {
                 Section {
                     TextField("Name", text: $action.label, prompt: Text("Optional"))
-                        .help("A human-readable name shown in the timeline; leave blank to use “Action #N”")
+                        .help("An optional name shown in the action list. If you leave it blank, the action is called “Action 1”, “Action 2” and so on.")
 
                     Picker("Gesture", selection: uiAction) {
                         Text("Click").tag(UIAction.click)
@@ -195,13 +192,13 @@ struct ActionEditorSheet: View {
                         Text("Drag").tag(UIAction.drag)
                         Text("Scroll up").tag(UIAction.scrollUp)
                         Text("Scroll down").tag(UIAction.scrollDown)
-                        if showsPhoneOnlyActions {
+                        if showsPhoneOnlyActions && ActionType.openApp.isAvailableInThisBuild {
                             Divider()
                             Text("Open app (for iPhone Mirroring)").tag(UIAction.openApp)
                             Text("Close app (for iPhone Mirroring)").tag(UIAction.closeApp)
                         }
                     }
-                    .help("Choose the gesture this action performs. Mouse interactions work on any target; the two app commands only run against the iPhone Mirroring window.")
+                    .help("What this action does when it fires: click, double click, drag, scroll and so on.")
                     .accessibilityIdentifier("actionTypePicker")
                     if action.actionType != .click {
                         Label("Phone-only action: sends commands to the mirrored iPhone (Spotlight / App Switcher). Runs only with the iPhone Mirroring target — skipped on Window/Region/Full-Screen.",
@@ -209,14 +206,14 @@ struct ActionEditorSheet: View {
                             .font(.caption)
                             .foregroundStyle(DesignTokens.Text.warning)
                             .fixedSize(horizontal: false, vertical: true)
-                            .help("These commands target iOS, not macOS — they are ignored unless the project target is set to iPhone Mirroring")
+                            .help("These commands only work when this project watches iPhone Mirroring. With any other target they are skipped.")
                             .accessibilityIdentifier("phoneOnlyWarning")
                     }
                     if action.actionType == .click && (action.clickType == .scrollUp || action.clickType == .scrollDown) {
                         Text("Scrolls 5 lines per repeat — use Repeat count for more.")
                             .font(.caption)
                             .foregroundStyle(DesignTokens.Text.secondary)
-                            .help("Each repeat scrolls five lines; raise the Repeat count below to scroll further in one go")
+                            .help("Each repeat scrolls five lines. Raise “Repeat count” below to scroll further each time the action fires.")
                             .accessibilityIdentifier("scrollLinesCaption")
                     }
                 }
@@ -227,7 +224,7 @@ struct ActionEditorSheet: View {
                         Text("After another action").tag(TriggerType.afterTrigger)
                         Text("Repeatedly, every…").tag(TriggerType.interval)
                     }
-                    .help("“When screen matches” fires when the live screen reaches the threshold against this action’s reference; “After another action” fires a set time after a sibling action runs; “Repeatedly” fires on a fixed schedule with no screenshot needed.")
+                    .help("When this action fires. “When screen matches”: the screen looks like your screenshot, or shows your text. “After another action”: a set time after a different action fires. “Repeatedly, every…”: on a timer, with no screenshot needed.")
                     .accessibilityIdentifier("triggerTypePicker")
                     .onChange(of: action.triggerType) { new in
                         if new == .afterTrigger && action.afterIndex < 1 { action.afterIndex = 1 }
@@ -238,14 +235,14 @@ struct ActionEditorSheet: View {
                             Text("No other actions in the timeline yet — add the action this one should follow first.")
                                 .font(.caption)
                                 .foregroundStyle(DesignTokens.Text.secondary)
-                                .help("An “After another action” trigger needs at least one other action to follow")
+                                .help("To follow another action, the project needs at least one other action. Add that one first.")
                         } else {
                             Picker("After action", selection: $action.afterIndex) {
                                 ForEach(otherActions, id: \.index) { item in
                                     Text("#\(item.index + 1) — \(item.title)").tag(item.index + 1)
                                 }
                             }
-                            .help("The action this one follows: when that action fires, this one runs after its own delay")
+                            .help("The action this one follows. When that action fires, this one fires too, after its own delay.")
                             .accessibilityIdentifier("afterActionPicker")
                             .onAppear(perform: clampAfterIndex)
                         }
@@ -260,7 +257,7 @@ struct ActionEditorSheet: View {
                             Slider(value: $action.threshold, in: 0...1, step: 0.05)
                                 .frame(maxWidth: 220)
                                 .accessibilityLabel("Match strictness (threshold)")
-                                .help("Threshold: minimum similarity (0–100%) the live screen must reach against the reference for this action to fire")
+                                .help("How closely the screen must look like your screenshot. Move left to match more easily (it may fire by mistake). Move right to fire only on a near-identical match.")
                             Text("Strict")
                                 .font(.caption)
                                 .foregroundStyle(DesignTokens.Text.secondary)
@@ -268,10 +265,10 @@ struct ActionEditorSheet: View {
                                 .monospacedDigit()
                                 .foregroundStyle(DesignTokens.Text.secondary)
                                 .frame(width: 40, alignment: .trailing)
-                                .help("Current similarity cutoff as a percentage — lower matches more loosely, higher demands a near-exact match")
+                                .help("How strict the match is right now. 85% is the usual starting point.")
                         }
                     }
-                    .help("How closely the live screen must resemble the reference screenshot before this action fires")
+                    .help("How closely the screen must look like your screenshot before this action fires")
                     }
 
                     if action.triggerType == .interval {
@@ -283,13 +280,15 @@ struct ActionEditorSheet: View {
                                     .frame(width: Layout.numberFieldWidth)
                                     .accessibilityLabel("Repeat interval in milliseconds")
                                     .accessibilityIdentifier("intervalMsField")
+                                    .help("Time between repeats, in milliseconds. 1000 ms is one second.")
                                 Text("ms").foregroundStyle(DesignTokens.Text.secondary)
                                 Stepper("", value: $action.intervalMs, in: ClickAction.minIntervalMs...3_600_000, step: 100)
                                     .labelsHidden()
                                     .accessibilityLabel("Repeat interval stepper")
+                                    .help("Make the time between repeats longer or shorter, 100 ms at a time")
                             }
                         }
-                        .help("Fire this action on a fixed schedule, once every this many milliseconds (minimum \(ClickAction.minIntervalMs) ms). No screenshot or text is needed.")
+                        .help("Fire this action on a timer, once every this many milliseconds (1000 ms is one second; the smallest allowed is \(ClickAction.minIntervalMs) ms). No screenshot or text is needed.")
                         .onChange(of: action.intervalMs) { new in
                             if new < ClickAction.minIntervalMs { action.intervalMs = ClickAction.minIntervalMs }
                         }
@@ -297,7 +296,7 @@ struct ActionEditorSheet: View {
 
                     if action.triggerType == .recognition {
                         Toggle("Custom wait after firing", isOn: customCooldown)
-                            .help("After this action fires, wait before it can fire again. Off = use the project’s default wait (\(appState.settings.cooldownMs) ms).")
+                            .help("After this action fires, wait this long before it can fire again. Off: use the project’s usual wait (\(appState.settings.cooldownMs) ms).")
                             .accessibilityIdentifier("customCooldownToggle")
                         if let cooldown = action.cooldownMs {
                             LabeledContent("Wait after firing") {
@@ -308,10 +307,12 @@ struct ActionEditorSheet: View {
                                         .frame(width: Layout.numberFieldWidth)
                                         .accessibilityLabel("Wait after firing in milliseconds")
                                         .accessibilityIdentifier("cooldownMsField")
+                                        .help("How long to wait after this action fires, in milliseconds. 1000 ms is one second.")
                                     Text("ms").foregroundStyle(DesignTokens.Text.secondary)
                                     Stepper("", value: cooldownValue(cooldown), in: 0...3_600_000, step: 100)
                                         .labelsHidden()
                                         .accessibilityLabel("Wait after firing stepper")
+                                        .help("Make the wait longer or shorter, 100 ms at a time")
                                 }
                             }
                         }
@@ -325,13 +326,15 @@ struct ActionEditorSheet: View {
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: Layout.numberFieldWidth)
                                 .accessibilityLabel("Delay before action in milliseconds")
+                                .help("How long to wait before acting, in milliseconds. 0 means act right away.")
                             Text("ms").foregroundStyle(DesignTokens.Text.secondary)
                             Stepper("", value: $action.delayMs, in: 0...60_000, step: 100)
                                 .labelsHidden()
                                 .accessibilityLabel("Delay before action stepper")
+                                .help("Make the delay longer or shorter, 100 ms at a time")
                         }
                     }
-                    .help("Wait this many milliseconds after the trigger before the action runs — useful when a UI element needs time to become tappable")
+                    .help("How long to wait after the trigger before the action runs. Useful when a button needs a moment before it can be clicked.")
                     }
                 }
 
@@ -347,7 +350,7 @@ struct ActionEditorSheet: View {
                                                positionEnabled: needsPosition,
                                                areaEnabled: action.triggerType == .recognition)
                                 .frame(maxWidth: .infinity)
-                                .help("Click on this image to set the click target (the reticle marks it). When matching a screenshot, drag to watch only that part.")
+                                .help("Click the picture to choose where to click (the cross-hair marks the spot). To watch only part of the screen, drag a box on the picture.")
                         } else {
                             // D27: compact placeholder that doubles as a capture button.
                             Button {
@@ -372,9 +375,9 @@ struct ActionEditorSheet: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .disabled(isCapturing || !screenRecordingGranted)
+                            .disabled(isCapturing)
                             .accessibilityIdentifier("capturePlaceholderButton")
-                            .help("Grab a screenshot of the current target")
+                            .help("Take a screenshot of the target now")
                         }
 
                         Button {
@@ -382,21 +385,8 @@ struct ActionEditorSheet: View {
                         } label: {
                             Label(isCapturing ? "Capturing…" : "Capture Now", systemImage: "camera.viewfinder")
                         }
-                        .disabled(isCapturing || !screenRecordingGranted)
-                        .help("Grab a fresh screenshot of the current target — used as the visual match reference and to aim the click; requires Screen Recording permission")
-
-                        if !screenRecordingGranted {
-                            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                                Label("Screen Recording is off. Capture needs it.", systemImage: "lock.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(DesignTokens.Text.warning)
-                                    .accessibilityIdentifier("screenRecordingOffNote")
-                                Button("Open Privacy Settings", action: openScreenRecordingSettings)
-                                    .buttonStyle(.link)
-                                    .font(.caption)
-                                    .accessibilityIdentifier("openPrivacySettingsButton")
-                            }
-                        }
+                        .disabled(isCapturing)
+                        .help("Take a fresh screenshot of the target. The app compares the screen with it, and you aim the click on it. If the window is not chosen yet in this launch, the macOS picker opens first.")
 
                         if action.triggerType == .recognition {
                             HStack(spacing: DesignTokens.Spacing.s) {
@@ -405,9 +395,9 @@ struct ActionEditorSheet: View {
                                 } label: {
                                     Label(isTesting ? "Testing…" : "Test match now", systemImage: "scope")
                                 }
-                                .disabled(isTesting || isCapturing || !screenRecordingGranted || (!hasReference && action.ocrPatterns.isEmpty))
+                                .disabled(isTesting || isCapturing || (!hasReference && action.ocrPatterns.isEmpty))
                                 .accessibilityIdentifier("testMatchButton")
-                                .help("Capture the target once and compare it with this action’s screenshot and text, showing the score against the strictness setting")
+                                .help("Look at the target once, right now, and show how closely it matches this action’s screenshot and text. Nothing is clicked.")
                                 if let testResult {
                                     Text(testResult.text)
                                         .font(.caption)
@@ -423,20 +413,20 @@ struct ActionEditorSheet: View {
                                 .font(.caption)
                                 .foregroundStyle(DesignTokens.Text.warning)
                                 .fixedSize(horizontal: false, vertical: true)
-                                .help("The last capture attempt failed — follow the message, then try Capture Now again")
+                                .help("The last screenshot attempt failed. Follow the message, then try Capture Now again.")
                         }
 
                         if action.triggerType == .recognition {
                             LabeledContent("Also fire when this text appears") {
-                                TextField("", text: $action.matchTexts, prompt: Text("e.g. Game Over"))
+                                TextField("", text: $action.matchTexts, prompt: Text("e.g. Continue"))
                                     .frame(minWidth: 240)
                                     .accessibilityIdentifier("ocrTextField")
-                                    .help("Comma-separated words/phrases; the action also fires when on-screen OCR reads any of them")
+                                    .help("Words or phrases to look for on screen, separated by commas. The action fires when any one of them is read on screen.")
                             }
                             Text("Fires when any of these texts is read on screen. Separate alternatives with commas.")
                                 .font(.caption)
                                 .foregroundStyle(DesignTokens.Text.secondary)
-                                .help("OCR runs every monitor cycle; listing several alternatives lets one action cover a few wordings")
+                                .help("The app reads the text on screen each time it checks. List several wordings so one action covers all of them.")
 
                             // Explicit custom-text entry: type anything and Add
                             // (or press Return) to append it as another OCR
@@ -447,7 +437,7 @@ struct ActionEditorSheet: View {
                                         .frame(maxWidth: 220)
                                         .accessibilityIdentifier("ocrCustomTextField")
                                         .onSubmit(addCustomText)
-                                        .help("Type any word or phrase the OCR should watch for, then press Return or Add")
+                                        .help("Type a word or phrase to look for, then press Return or choose Add")
                                     Button(action: addCustomText) {
                                         Label("Add", systemImage: "plus.circle.fill")
                                     }
@@ -455,7 +445,7 @@ struct ActionEditorSheet: View {
                                     .controlSize(.small)
                                     .disabled(customOCRText.trimmingCharacters(in: .whitespaces).isEmpty)
                                     .accessibilityIdentifier("ocrAddCustomButton")
-                                    .help("Append the typed text to the OCR match list above")
+                                    .help("Add the typed text to the list of words to look for")
                                 }
                             }
 
@@ -467,7 +457,7 @@ struct ActionEditorSheet: View {
                                     Text("Detected in reference — click to add:")
                                         .font(.caption)
                                         .foregroundStyle(DesignTokens.Text.secondary)
-                                        .help("Phrases Vision recognized on the reference screenshot; tap one to append it to the OCR field above")
+                                        .help("Words the app could read in your screenshot. Click one to add it to the list of words to look for.")
                                     LazyVGrid(
                                         columns: [GridItem(.adaptive(minimum: 90), spacing: DesignTokens.Spacing.s)],
                                         alignment: .leading,
@@ -491,7 +481,7 @@ struct ActionEditorSheet: View {
                                                     .foregroundStyle(.primary)
                                             }
                                             .buttonStyle(.plain)
-                                            .help("Append “\(text)” to the OCR match field")
+                                            .help("Add “\(text)” to the list of words to look for")
                                             .accessibilityIdentifier("ocrDetectedChip")
                                         }
                                     }
@@ -508,26 +498,26 @@ struct ActionEditorSheet: View {
                             TextField("X", value: $action.x, format: .number.grouping(.never))
                                 .frame(width: Layout.coordFieldWidth)
                                 .accessibilityIdentifier("positionXField")
-                                .help("Horizontal click coordinate in pixels, measured from the target’s top-left corner")
+                                .help("How far from the left edge of the target to click, in pixels. Easier: click the screenshot above.")
                             TextField("Y", value: $action.y, format: .number.grouping(.never))
                                 .frame(width: Layout.coordFieldWidth)
-                                .help("Vertical click coordinate in pixels, measured from the target’s top-left corner")
+                                .help("How far from the top edge of the target to click, in pixels. Easier: click the screenshot above.")
                         }
                     }
-                    .help("Where the gesture lands, in pixels relative to the target window or region")
+                    .help("Where the action happens, measured in pixels from the top-left corner of the target")
 
                     if action.clickType == .drag {
                         LabeledContent("End position") {
                             HStack {
                                 TextField("X", value: $action.endX, format: .number.grouping(.never))
                                     .frame(width: Layout.coordFieldWidth)
-                                    .help("Horizontal pixel coordinate where the drag releases (relative to the target’s top-left corner)")
+                                    .help("How far from the left edge of the target the drag ends, in pixels")
                                 TextField("Y", value: $action.endY, format: .number.grouping(.never))
                                     .frame(width: Layout.coordFieldWidth)
-                                    .help("Vertical pixel coordinate where the drag releases (relative to the target’s top-left corner)")
+                                    .help("How far from the top edge of the target the drag ends, in pixels")
                             }
                         }
-                        .help("The point the cursor is dragged to — Position above is the start, this is the drop point")
+                        .help("Where the drag ends. “Position” above is where it starts.")
                     }
 
                     if action.clickType == .longPress {
@@ -538,13 +528,15 @@ struct ActionEditorSheet: View {
                                     .multilineTextAlignment(.trailing)
                                     .frame(width: Layout.numberFieldWidth)
                                     .accessibilityLabel("Hold duration in milliseconds")
+                                    .help("How long to hold the mouse button down, in milliseconds. 1000 ms is one second.")
                                 Text("ms").foregroundStyle(DesignTokens.Text.secondary)
                                 Stepper("", value: $action.durationMs, in: 50...3_600_000, step: 100)
                                     .labelsHidden()
                                     .accessibilityLabel("Hold duration stepper")
+                                    .help("Hold for longer or shorter, 100 ms at a time")
                             }
                         }
-                        .help("How long the mouse button is held down — set higher for press-and-hold menus or long-press gestures")
+                        .help("How long the mouse button stays pressed. Use a longer time for press-and-hold menus.")
                     }
 
                     LabeledContent("Repeat count") {
@@ -554,13 +546,15 @@ struct ActionEditorSheet: View {
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: Layout.numberFieldWidth)
                                 .accessibilityLabel("Repeat count")
+                                .help("How many times to repeat the gesture each time the action fires")
                             Text("times").foregroundStyle(DesignTokens.Text.secondary)
                             Stepper("", value: $action.repeatCount, in: 1...200)
                                 .labelsHidden()
                                 .accessibilityLabel("Repeat count stepper")
+                                .help("Repeat the gesture one more or one fewer time")
                         }
                     }
-                    .help("Send the gesture this many times per fire; the engine pauses ~50ms between repeats")
+                    .help("How many times the gesture is sent each time the action fires, with a very short pause between repeats")
                 }
                 }
 
@@ -570,7 +564,7 @@ struct ActionEditorSheet: View {
                             Text("Force quit (App Switcher)").tag(CloseMethod.forceQuit)
                             Text("Home button").tag(CloseMethod.home)
                         }
-                        .help("Force quit swipes the current app away in the iOS App Switcher; Home just exits to the home screen")
+                        .help("“Force quit” swipes the app away in the phone’s app switcher. “Home button” just goes back to the home screen.")
                         .accessibilityIdentifier("closeMethodPicker")
                     }
                 }
@@ -581,11 +575,11 @@ struct ActionEditorSheet: View {
                             Text("Spotlight search").tag(OpenMethod.spotlight)
                             Text("Tap icon (x, y)").tag(OpenMethod.tapIcon)
                         }
-                        .help("Spotlight types the app name into iOS search and presses return; Tap icon taps at this action’s Position")
+                        .help("“Spotlight search” types the app name into the phone’s search and presses Return. “Tap icon” taps the spot you choose.")
                         .accessibilityIdentifier("openMethodPicker")
                         if action.openMethod == .spotlight {
                             TextField("App name", text: $action.appName)
-                                .help("Exact app name to type into iOS Spotlight (used only with the Spotlight method)")
+                                .help("The app’s name, exactly as the phone’s search should find it")
                                 .accessibilityIdentifier("appNameField")
                         }
                         if action.openMethod == .tapIcon {
@@ -593,13 +587,13 @@ struct ActionEditorSheet: View {
                                 HStack {
                                     TextField("X", value: $action.x, format: .number.grouping(.never))
                                         .frame(width: Layout.coordFieldWidth)
-                                        .help("Horizontal pixel coordinate of the icon to tap, from the target’s top-left corner")
+                                        .help("How far from the left edge of the target the icon is, in pixels")
                                     TextField("Y", value: $action.y, format: .number.grouping(.never))
                                         .frame(width: Layout.coordFieldWidth)
-                                        .help("Vertical pixel coordinate of the icon to tap, from the target’s top-left corner")
+                                        .help("How far from the top edge of the target the icon is, in pixels")
                                 }
                             }
-                            .help("Where the icon tap lands — aim it on the reference image above or type exact pixels")
+                            .help("Where the tap lands. Aim it on the screenshot above, or type the exact pixels.")
                         }
                     }
                 }
@@ -621,29 +615,19 @@ struct ActionEditorSheet: View {
                 Spacer()
                 Button("Cancel") { isPresented = false }
                     .keyboardShortcut(.escape)
-                    .help("Discard all changes and close this sheet")
+                    .help("Close without saving your changes")
                 Button(editIndex == nil ? "Add" : "Save") { save() }
                     .keyboardShortcut(.return)
                     .buttonStyle(.borderedProminent)
                     .disabled(blockingReason != nil)
-                    .help(blockingReason ?? "Store this action in the active project’s timeline")
+                    .help(blockingReason ?? "Save this action in the project’s action list")
             }
             .padding(DesignTokens.Spacing.m)
         }
         .frame(width: Layout.width)
         .frame(minHeight: Layout.minHeight, idealHeight: Layout.idealHeight, maxHeight: Layout.maxHeight)
         .onAppear {
-            screenRecordingGranted = ScreenCapture.hasScreenRecordingPermission
             loadExistingReference()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            screenRecordingGranted = ScreenCapture.hasScreenRecordingPermission
-        }
-    }
-
-    private func openScreenRecordingSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
-            NSWorkspace.shared.open(url)
         }
     }
 
@@ -662,6 +646,14 @@ struct ActionEditorSheet: View {
         let key = action.id
         let ref = capturedImage?.cgImage(forProposedRect: nil, context: nil, hints: nil)
 
+        // Frames come only from the macOS picker's stream: choose first when
+        // this launch has no selection, and hold the stream for the one look.
+        guard await beginCapture() else {
+            testResult = ("Nothing is chosen in the macOS picker, so there is nothing to test against. Press Capture Now or Choose Window… first.", false)
+            return
+        }
+        defer { PickerCapture.shared.release() }
+
         let outcome: (text: String, ok: Bool) = await Task.detached(priority: .userInitiated) {
             let window = ScreenCapture.resolveWindow(for: target)
             switch target {
@@ -671,7 +663,7 @@ struct ActionEditorSheet: View {
                 break
             }
             guard let capture = ScreenCapture.capture(for: target, resolvedWindow: window) else {
-                return ("Capture failed. Confirm Screen Recording is granted, then try again.", false)
+                return ("No picture arrived from the chosen window. Choose it again, then try again.", false)
             }
             var parts: [String] = []
             var fires = false
@@ -779,10 +771,29 @@ struct ActionEditorSheet: View {
         isPresented = false
     }
 
+    /// Show the macOS picker when the target has no live selection, then start
+    /// the frames. The caller releases the picker when it is done.
+    private func beginCapture() async -> Bool {
+        if appState.picker.needsPicking(for: appState.settings.target) {
+            let chosen = await appState.choosePickerContent()
+            if chosen == nil || appState.picker.needsPicking(for: appState.settings.target) { return false }
+        }
+        return await appState.picker.acquire()
+    }
+
     private func captureReference() async {
         isCapturing = true
         captureError = nil
         defer { isCapturing = false }
+
+        // Frames come only from the macOS picker's stream: choose first when
+        // this launch has no selection, and hold the stream for this one picture.
+        guard await beginCapture() else {
+            NSSound.beep()
+            captureError = "Nothing is chosen in the macOS picker yet. Press Capture Now again and click the window to watch."
+            return
+        }
+        defer { PickerCapture.shared.release() }
 
         let target = appState.settings.target
         let window = ScreenCapture.resolveWindow(for: target)
@@ -799,7 +810,7 @@ struct ActionEditorSheet: View {
         }
         guard let cg = ScreenCapture.capture(for: target, resolvedWindow: window) else {
             NSSound.beep()
-            captureError = "Capture failed. Confirm Screen Recording is granted for this app, then try again."
+            captureError = "No picture arrived from the chosen window. Choose it again, then try again."
             return
         }
         let ns = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))

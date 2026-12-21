@@ -48,7 +48,7 @@ struct TimelineView: View {
                 }
                 .toggleStyle(.switch)
                 .controlSize(.small)
-                .help("Float the most recently matched action to the top as it fires")
+                .help("Move the action that fired most recently to the top of the list")
                 .accessibilityIdentifier("sortByActivitySwitch")
             }
             .padding(.horizontal, 12)
@@ -145,13 +145,13 @@ struct TimelineView: View {
                 Text("\(idx + 1)")
                     .font(.caption.monospaced())
                     .foregroundStyle(DesignTokens.Text.secondary)
-                    .help("This action’s position in the timeline (1-based) — used by “After another action” triggers")
+                    .help("This action’s number in the list. “After another action” uses these numbers.")
             }
             .frame(width: DesignTokens.Spacing.xl + DesignTokens.Spacing.xs,
                    height: DesignTokens.Spacing.xl + DesignTokens.Spacing.xs)
 
             thumbnail(for: action)
-                .help("Miniature of the reference screenshot this action matches against — “OCR” means it matches text instead")
+                .help("A small picture of this action’s screenshot. “OCR” means it looks for text instead. A question mark means no screenshot or text is set yet.")
 
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                 HStack(spacing: DesignTokens.Spacing.s) {
@@ -159,21 +159,21 @@ struct TimelineView: View {
                         .font(.body.weight(.medium))
                         .strikethrough(!action.enabled)
                         .lineLimit(1)
-                        .help(action.enabled ? "Name of this action" : "Disabled — this action is skipped while running")
+                        .help(action.enabled ? "This action’s name" : "This action is turned off, so it is skipped while running")
 
                     metaLabel(action: action)
                         .font(.caption)
                         .foregroundStyle(DesignTokens.Text.secondary)
                         .lineLimit(1)
                         .layoutPriority(-1)
-                        .help("Quick summary: click type, repeat count, delay, and action kind")
+                        .help("Quick summary: what it does, how many times it repeats, and its delay")
                 }
 
                 similarityBar(for: idx, action: action)
-                    .help("How closely the live screen currently matches this action’s reference; turns green when it crosses the threshold")
+                    .help("How closely the screen matches this action right now. The number turns green when it is close enough for the action to fire.")
             }
-
-            Spacer(minLength: DesignTokens.Spacing.s)
+            // Take all free width so a long title is shown whole; the meta label yields first.
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Button {
                 editTarget = EditTarget(id: idx)
@@ -189,7 +189,7 @@ struct TimelineView: View {
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .labelsHidden()
-                .help("Turn this action on or off without deleting it — off actions stay in the timeline but are skipped")
+                .help("Turn this action on or off without deleting it. A turned-off action stays in the list but is skipped.")
         }
         .padding(.vertical, DesignTokens.Spacing.xs)
         .accessibilityElement(children: .contain)
@@ -206,7 +206,9 @@ struct TimelineView: View {
         .tag(action.id)
         .contextMenu {
             Button { editTarget = EditTarget(id: idx) } label: { Label("Edit…", systemImage: "square.and.pencil") }
+                .help("Open this action to change it")
             Button { appState.duplicateAction(at: idx) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
+                .help("Make a copy of this action just below it")
             Button {
                 var a = action
                 a.enabled.toggle()
@@ -214,21 +216,25 @@ struct TimelineView: View {
             } label: {
                 Label(action.enabled ? "Disable" : "Enable", systemImage: action.enabled ? "pause.circle" : "play.circle")
             }
+            .help(action.enabled ? "Turn this action off without deleting it" : "Turn this action back on")
             Divider()
             // Keyboard / VoiceOver alternative to drag-reordering (D03/U17).
             Button { appState.moveActions(fromOffsets: IndexSet(integer: idx), toOffset: idx - 1) } label: {
                 Label("Move Up", systemImage: "arrow.up")
             }
+            .help("Move this action one place up the list")
             .disabled(idx == 0)
             Button { appState.moveActions(fromOffsets: IndexSet(integer: idx), toOffset: idx + 2) } label: {
                 Label("Move Down", systemImage: "arrow.down")
             }
+            .help("Move this action one place down the list")
             .disabled(idx >= appState.timeline.actions.count - 1)
             Divider()
             Button(role: .destructive) {
                 selection.remove(action.id)
                 appState.removeAction(at: idx)
             } label: { Label("Delete Action", systemImage: "trash") }
+                .help("Delete this action (Undo appears below the list)")
         }
         .help("Double-click to edit, right-click for more, press Delete to remove")
     }
@@ -277,13 +283,13 @@ struct TimelineView: View {
                 .progressViewStyle(.linear)
                 .tint(isMatch ? DesignTokens.Status.go : .accentColor)
                 .frame(width: DesignTokens.Size.similarityBar)
-                .help("Live similarity bar — fills as the screen gets closer to the reference")
+                .help("Fills up as the screen gets closer to this action’s screenshot")
                 .accessibilityHidden(true)
             Text("\(Int(sim * 100))%")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(isMatch ? DesignTokens.Status.go : DesignTokens.Text.secondary)
                 .frame(width: DesignTokens.Spacing.xl + DesignTokens.Spacing.m, alignment: .trailing)
-                .help("Current match score as a percentage; green once it meets or exceeds the threshold")
+                .help("How closely the screen matches right now, as a percentage. It turns green when it is close enough for the action to fire.")
         }
     }
 

@@ -448,7 +448,6 @@ actor AutomationEngine {
             let startR = CGPoint(x: start.x.rounded(), y: start.y.rounded())
             // Never click blind: the target must be topmost at the point (U02).
             guard await clickAllowed(at: startR, inputs: inputs, window: window) else { return false }
-            emit(.log(LogEntry("Fired: \(action.label.isEmpty ? "#\(action.id)" : action.label)", category: .clickExecuted, details: reason)))
             // Background ("ghost click") mode + repeat count.
             let executor = ClickExecutor()
             for _ in 0..<max(1, action.repeatCount) {
@@ -470,7 +469,6 @@ actor AutomationEngine {
             return true
 
         case .closeApp, .openApp:
-            emit(.log(LogEntry("Fired: \(action.label.isEmpty ? "#\(action.id)" : action.label)", category: .clickExecuted, details: reason)))
             // Only meaningful for iPhone Mirroring.
             await performAppAction(action, inputs: inputs, window: window)
             return true
@@ -481,6 +479,10 @@ actor AutomationEngine {
     private func performAppAction(_ action: ClickAction, inputs: EngineInputs, window: CapturedWindow) async {
         guard inputs.settings.target.enablesIOSActions else {
             emit(.log(LogEntry("Skipping app action — target isn't iPhone Mirroring", category: .warning)))
+            return
+        }
+        guard IPhoneMirroringController.isScriptingAvailable else {
+            emit(.log(LogEntry("Skipping app action — Open/Close app is not available in the Mac App Store edition", category: .warning)))
             return
         }
         switch action.actionType {

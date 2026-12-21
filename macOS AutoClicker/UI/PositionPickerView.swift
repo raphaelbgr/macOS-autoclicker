@@ -69,7 +69,7 @@ struct PositionPickerView: View {
                     Text("x \(x)  ·  y \(y)")
                         .font(.caption.monospaced())
                         .foregroundStyle(DesignTokens.Text.secondary)
-                        .help("Current click target in reference-image pixel coordinates")
+                        .help("Where the click will land, in pixels from the top-left corner of the screenshot")
                 }
             }
 
@@ -98,7 +98,7 @@ struct PositionPickerView: View {
                     .overlay(areaOverlay)
                     .overlay(crosshairOverlay)
                     .contentShape(Rectangle())
-                    .help("Reference screenshot — click any point to set where this action’s click lands; the reticle shows the current target")
+                    .help("Your screenshot. Click anywhere on it to choose where this action clicks. The cross-hair shows the current spot.")
                     .gesture(
                         DragGesture(minimumDistance: 0)
                             .onChanged { value in
@@ -213,7 +213,7 @@ struct PositionPickerView: View {
                     .shadow(color: .white.opacity(0.9), radius: 1.5)
                     .position(x: cx, y: cy)
                     .allowsHitTesting(false)
-                    .help("Marks the current click target — click elsewhere on the image to move it")
+                    .help("Marks where the click will land. Click somewhere else on the picture to move it.")
             }
         }
     }

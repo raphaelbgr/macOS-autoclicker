@@ -17,7 +17,7 @@
     <key>com.apple.security.automation.apple-events</key>
     <true/>
 
-    <!-- CGEvent posting requires this under hardened runtime. -->
+    <!-- Explicitly off: CGEvent posting needs no entitlement (it uses its own TCC permission). -->
     <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
     <false/>
 </dict>

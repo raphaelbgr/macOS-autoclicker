@@ -87,6 +87,41 @@ final class AutoClickerUITests: XCTestCase {
 
     // MARK: - d. Target picker
 
+    /// The window target offers the macOS system picker, not a list of windows.
+    func testWindowTargetOffersTheSystemPicker() throws {
+        app.launch()
+        XCTAssertTrue(app.radioButtons["Window"].waitForExistence(timeout: 10))
+        let choose = app.buttons["chooseWindowButton"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 5), "Window target should offer Choose Window…")
+        XCTAssertTrue(app.staticTexts["No window chosen yet — pick the one to watch before pressing Start."]
+            .waitForExistence(timeout: 5))
+        XCTAssertFalse(app.popUpButtons["Window"].exists, "the self-made window list is gone")
+    }
+
+    /// UI tests cannot drive the system picker, so `-uitest-fake-picker` returns a fake
+    /// window and fixture frames (DEBUG builds only). Choose it, then Capture Now uses it.
+    func testFakePickerFeedsCaptureNow() throws {
+        // Keep the arguments in key/value pairs: defaults reads "-key value", so an odd
+        // flag would swallow the next key and break window restoration.
+        app.launchArguments = ["-uitest-reset", "-uitest-skip-onboarding",
+                               "-ApplePersistenceIgnoreState", "YES", "-uitest-fake-picker", "YES"]
+        app.launch()
+        app.activate()
+        let choose = app.buttons["chooseWindowButton"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 10))
+        choose.click()
+        let status = app.staticTexts["pickStatus"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntil { ((status.value as? String) ?? status.label).contains("Fake Target App") },
+                      "the fake window should show as picked")
+        app.buttons["addActionButton"].click()
+        let placeholder = app.buttons["capturePlaceholderButton"]
+        XCTAssertTrue(placeholder.waitForExistence(timeout: 5), "the editor starts without a screenshot")
+        placeholder.click()
+        XCTAssertTrue(waitUntil { !placeholder.exists }, "Capture Now should have produced a picture from the fixture frame")
+    }
+
+
     func testTargetPickerExposesAllOptions() throws {
         app.launch()
         let picker = app.radioGroups["targetPicker"]
@@ -288,6 +323,112 @@ final class AutoClickerUITests: XCTestCase {
                       "Start/Stop control should be hittable")
         // Do NOT click — would actually start the automation engine.
     }
+
+    // MARK: - Help window
+
+    private func any(_ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    /// Visible text of an element (label, or value when the label is empty).
+    private func shownText(_ e: XCUIElement) -> String {
+        if !e.label.isEmpty { return e.label }
+        return (e.value as? String) ?? ""
+    }
+
+    /// Opens Help from the Help menu; returns the Help window.
+    private func openHelpFromMenu() -> XCUIElement {
+        let help = app.menuBars.menuBarItems["Help"]
+        XCTAssertTrue(help.waitForExistence(timeout: 5), "Help menu should exist")
+        help.click()
+        // AppKit reports the item twice (one copy has an empty frame); click the visible one.
+        let candidates = app.menuBars.menuItems.matching(NSPredicate(format: "title == 'OCR AutoClicker Help'"))
+        let item = candidates.allElementsBoundByIndex.first { $0.frame.width > 0 } ?? candidates.firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "Help menu should list OCR AutoClicker Help")
+        XCTAssertTrue(app.menuBars.menuItems["Contact Support…"].firstMatch.exists, "Help menu should list Contact Support…")
+        item.click()
+        return app.windows["OCR AutoClicker Help"]
+    }
+
+    func testHelpWindowOpensFromMenuAndShowsGuides() throws {
+        app.launchArguments += ["-uitest-seed", "demo"]
+        app.launch()
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 10))
+        app.activate()
+        let helpWindow = openHelpFromMenu()
+        XCTAssertTrue(helpWindow.waitForExistence(timeout: 10), "Help window should open from the menu")
+
+        // (guide id, title, images that must be visible in it)
+        let guides: [(String, String, [String])] = [
+            ("gettingStarted", "Getting started", ["help-permissions-1", "help-overview-1"]),
+            ("chooseTarget", "Choose what to watch", ["help-target-1"]),
+            ("addAction", "Add an action", ["help-editor-1"]),
+            ("whenActionsFire", "When actions fire", ["help-trigger-1", "help-trigger-2"]),
+            ("runAndStop", "Run and stop", ["help-run-1"]),
+            ("projects", "Projects", ["help-projects-1"]),
+            ("troubleshooting", "Troubleshooting", []),
+            ("shortcuts", "Keyboard shortcuts", []),
+        ]
+        for (id, title, images) in guides {
+            let row = helpWindow.descendants(matching: .any).matching(identifier: "helpGuide-\(id)").firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "Guide \(title) should be listed")
+            row.click()
+            let heading = helpWindow.descendants(matching: .any).matching(identifier: "helpGuideTitle").firstMatch
+            XCTAssertTrue(heading.waitForExistence(timeout: 5))
+            XCTAssertEqual(shownText(heading), title, "Selecting \(title) should show its title")
+            let firstStep = helpWindow.descendants(matching: .any)
+                .matching(identifier: id == "shortcuts" ? "helpShortcut" : "helpStep-1").firstMatch
+            XCTAssertTrue(firstStep.waitForExistence(timeout: 5), "\(title) should show its steps")
+            for name in images {
+                let img = helpWindow.descendants(matching: .any).matching(identifier: "helpImage-\(name)").firstMatch
+                XCTAssertTrue(img.waitForExistence(timeout: 5), "\(title) should show the image \(name)")
+                XCTAssertGreaterThan(img.frame.width, 150, "Image \(name) should be drawn at a real size")
+                XCTAssertGreaterThan(img.frame.height, 40, "Image \(name) should be drawn at a real size")
+            }
+            // Support footer is visible from every guide.
+            // Selectable text may be exposed under its own identifier or as plain text; accept either.
+            let address = helpWindow.descendants(matching: .any).matching(NSPredicate(
+                format: "identifier == 'helpSupportAddress' OR label == 'autoclicker@fastsoftware.uk' OR value == 'autoclicker@fastsoftware.uk'")).firstMatch
+            XCTAssertTrue(address.waitForExistence(timeout: 5), "\(title) should show the support address")
+            XCTAssertEqual(shownText(address), "autoclicker@fastsoftware.uk")
+            XCTAssertTrue(helpWindow.buttons.matching(NSPredicate(format: "identifier == 'helpWriteEmailButton' OR label == 'Write an email'")).firstMatch.exists, "Write an email button")
+            XCTAssertTrue(helpWindow.buttons.matching(NSPredicate(format: "identifier == 'helpCopyAddressButton' OR label == 'Copy address'")).firstMatch.exists, "Copy address button")
+        }
+    }
+
+    func testContextualHelpButtonsOpenHelpAtTheRightGuide() throws {
+        app.launch()
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 10))
+        app.activate()
+        let header = any("helpButton-chooseTarget")
+        XCTAssertTrue(header.waitForExistence(timeout: 10), "Main window header should have a ? button")
+        header.click()
+        let helpWindow = app.windows["OCR AutoClicker Help"]
+        XCTAssertTrue(helpWindow.waitForExistence(timeout: 10), "? button should open the Help window")
+        let firstTitle = helpWindow.descendants(matching: .any).matching(identifier: "helpGuideTitle").firstMatch
+        XCTAssertEqual(shownText(firstTitle), "Choose what to watch")
+
+        // The action editor's ? button opens the "Add an action" guide.
+        app.windows.matching(NSPredicate(format: "title != 'OCR AutoClicker Help'")).firstMatch.click()
+        app.buttons["addActionButton"].firstMatch.click()
+        XCTAssertTrue(app.staticTexts["Trigger"].waitForExistence(timeout: 5))
+        let editorHelp = any("helpButton-addAction")
+        XCTAssertTrue(editorHelp.waitForExistence(timeout: 5), "Action editor should have a ? button")
+        editorHelp.click()
+        let title = helpWindow.descendants(matching: .any).matching(identifier: "helpGuideTitle").firstMatch
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in title.exists && self.shownText(title) == "Add an action" }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 8), .completed)
+    }
+
+    func testDemoSeedCreatesSampleProject() throws {
+        app.launchArguments += ["-uitest-seed", "demo"]
+        app.launch()
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 10))
+        for name in ["Click Refresh", "Dismiss the pop-up", "Press Continue", "Every 2 s: click", "Click Done"] {
+            XCTAssertTrue(app.staticTexts[name].firstMatch.waitForExistence(timeout: 10), "Demo action \(name) should be listed")
+        }
+    }
+
 }
 
 // MARK: - Helpers

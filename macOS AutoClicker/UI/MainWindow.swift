@@ -22,12 +22,15 @@ struct MainWindow: View {
     @State private var permissionsMissing = false
 
     /// Smallest widths of the two body columns; the detail pane must be at
-    /// least their sum or its content is clipped at the 1000 pt window minimum.
+    /// least their sum or its content is clipped at the 1100 pt window minimum.
     private enum Layout {
         static let timelineMinWidth = DesignTokens.Size.similarityBar * 2 + DesignTokens.Spacing.xl * 6
         static let previewMinWidth = DesignTokens.Size.similarityBar + DesignTokens.Spacing.xl * 5
         /// Header: 4-segment target picker (about 520 pt) + status column + padding.
-        static let headerMinWidth = DesignTokens.Size.similarityBar * 4 + DesignTokens.Spacing.xl * 5
+        /// Extra room the status pill needs over a bar-wide pill (it is `statusPillMaxWidth` wide).
+        static let statusPillMaxWidth: CGFloat = 260
+        static let statusPillExtra = statusPillMaxWidth - DesignTokens.Size.similarityBar
+        static let headerMinWidth = DesignTokens.Size.similarityBar * 4 + DesignTokens.Spacing.xl * 5 + statusPillExtra
         static let detailMinWidth = max(timelineMinWidth + previewMinWidth, headerMinWidth)
     }
 
@@ -84,7 +87,7 @@ struct MainWindow: View {
                 .tint(appState.automationRunning ? DesignTokens.Status.error : DesignTokens.Status.go)
                 .disabled(appState.selectedProjectName == nil)
                 .accessibilityIdentifier("startStopButton")
-                .help(appState.automationRunning ? "Stop the running automation loop" : "Start matching the screen and firing actions")
+                .help(appState.automationRunning ? "Stop watching the screen (⌘. or ⌃⌥⌘S)" : "Start watching the screen and firing your actions (⌘R)")
 
                 Button {
                     appState.presentAddAction()
@@ -94,7 +97,7 @@ struct MainWindow: View {
                 }
                 .disabled(appState.selectedProjectName == nil)
                 .accessibilityIdentifier("addActionButton")
-                .help("Open the action editor to add a new click to this project")
+                .help("Add a new action to this project (⌘↩)")
             }
         }
         .confirmationDialog(
@@ -105,12 +108,14 @@ struct MainWindow: View {
             ),
             titleVisibility: .visible
         ) {
+            // tooltip-exempt: confirmation-dialog buttons never show tooltips
             Button("Delete Project", role: .destructive) {
                 if let name = pendingDelete {
                     appState.deleteProject(name)
                 }
                 pendingDelete = nil
             }
+            // tooltip-exempt: confirmation-dialog buttons never show tooltips
             Button("Cancel", role: .cancel) { pendingDelete = nil }
         } message: {
             Text("This permanently removes the project, its actions, and its screenshots from this Mac. Export it first if you want a backup.")
@@ -132,8 +137,7 @@ struct MainWindow: View {
     private func refreshPermissionGate() {
         guard !isUITest else { return }
         DispatchQueue.global(qos: .userInitiated).async {
-            let granted = ScreenCapture.hasScreenRecordingPermission
-                && ClickExecutor.hasAccessibilityPermission
+            let granted = ClickExecutor.hasAccessibilityPermission
             DispatchQueue.main.async {
                 permissionsMissing = !granted
                 // U11: once skipped this session, don't re-show the blocking
@@ -154,7 +158,7 @@ struct MainWindow: View {
             Color.black.opacity(0.35)
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
-                .help("Dimmed backdrop while permission setup is required — grant both permissions to dismiss")
+                .help("The setup card is open. Turn on both permissions to continue, or choose Skip for now.")
             PermissionOnboardingSheet(appState: appState, isPresented: $showOnboarding)
                 .frame(maxWidth: 480)
         }
@@ -167,7 +171,7 @@ struct MainWindow: View {
             HStack(spacing: DesignTokens.Spacing.s) {
                 Text("Projects")
                     .font(DesignTokens.TypeRamp.section)
-                    .help("Your saved automation projects — each holds its own timeline of actions")
+                    .help("Your projects. Each one keeps its own list of actions and settings.")
                 Spacer()
                 Button {
                     appState.importProject()
@@ -177,7 +181,7 @@ struct MainWindow: View {
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Import Project")
                 .accessibilityIdentifier("importProjectButton")
-                .help("Import a project folder or timeline JSON file")
+                .help("Import a project: choose a project folder or a single timeline (.json) file")
                 Button {
                     appState.newProject()
                 } label: {
@@ -186,7 +190,8 @@ struct MainWindow: View {
                 .buttonStyle(.borderless)
                 .accessibilityLabel("New Project")
                 .accessibilityIdentifier("newProjectButton")
-                .help("New Project — create an empty project with its own timeline")
+                .help("Create a new, empty project")
+                HelpButton(guide: .projects, tooltip: "Open the help guide for projects")
             }
             .padding(.horizontal, DesignTokens.Spacing.m)
             .padding(.vertical, DesignTokens.Spacing.s)
@@ -207,7 +212,7 @@ struct MainWindow: View {
                     Text("No projects yet")
                         .font(.caption)
                         .foregroundStyle(DesignTokens.Text.secondary)
-                        .help("Use New Project above to create your first project")
+                        .help("Use the + button above to create your first project")
                 }
             }
         }
@@ -246,6 +251,7 @@ struct MainWindow: View {
             TextField("Project name", text: $renameText)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("renameProjectField")
+                .help("Type the new name for this project, then press Return")
                 .onSubmit { commitRename() }
                 .onChange(of: renameText) { new in
                     renameProblem = renaming.flatMap { appState.renameProblem(for: new, from: $0) }
@@ -257,10 +263,12 @@ struct MainWindow: View {
                 Spacer()
                 Button("Cancel", role: .cancel) { renaming = nil }
                     .keyboardShortcut(.cancelAction)
+                    .help("Close without renaming")
                 Button("Rename") { commitRename() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(renaming.flatMap { appState.renameProblem(for: renameText, from: $0) } != nil)
                     .accessibilityIdentifier("renameProjectConfirm")
+                    .help("Save the new name")
             }
         }
         .padding(DesignTokens.Spacing.l)
@@ -275,25 +283,28 @@ struct MainWindow: View {
             .contentShape(Rectangle())
             .simultaneousGesture(TapGesture(count: 2).onEnded { beginRename(project.name) })
             .accessibilityIdentifier("sidebarProjectRow")
-            .help("Open this project — double-click to rename, right-click for more")
+            .help("Click to open this project. Double-click to rename it. Right-click for more choices.")
             .contextMenu {
                 Button {
                     beginRename(project.name)
                 } label: {
                     Label("Rename…", systemImage: "pencil")
                 }
+                .help("Change this project’s name")
                 Button {
                     appState.selectProject(project.name)
                     appState.exportProject()
                 } label: {
                     Label("Export Project…", systemImage: "square.and.arrow.up")
                 }
+                .help("Save a copy of this project, with its screenshots, in a folder you choose")
                 Divider()
                 Button(role: .destructive) {
                     pendingDelete = project.name
                 } label: {
                     Label("Delete Project…", systemImage: "trash")
                 }
+                .help("Delete this project from this Mac (you are asked to confirm first)")
             }
     }
 
@@ -347,7 +358,7 @@ struct MainWindow: View {
             Spacer()
             VStack(alignment: .trailing, spacing: DesignTokens.Spacing.s) {
                 statusPill
-                    .help("Live run state of the automation engine for this project")
+                    .help("What the app is doing right now: \(appState.status)")
                 Button {
                     showOptions.toggle()
                 } label: {
@@ -358,7 +369,8 @@ struct MainWindow: View {
                 .popover(isPresented: $showOptions, arrowEdge: .bottom) {
                     ProjectOptionsView(appState: appState)
                 }
-                .help("Match method and capture interval for this project")
+                .help("Project options: how screens are compared, how often to look, how long to wait after a click, and when to stop on its own")
+                HelpButton(guide: .chooseTarget, tooltip: "Open the help guide for choosing what to watch")
                 savedIndicator
             }
         }
@@ -380,7 +392,7 @@ struct MainWindow: View {
             Button("Fix") { showOnboarding = true }
                 .controlSize(.small)
                 .accessibilityIdentifier("fixPermissionsButton")
-                .help("Reopen the permission setup")
+                .help("Reopen the permission setup card")
         }
         .padding(.horizontal, DesignTokens.Spacing.l)
         .padding(.vertical, DesignTokens.Spacing.s)
@@ -400,7 +412,7 @@ struct MainWindow: View {
         .font(.caption)
         .foregroundStyle(DesignTokens.Text.secondary)
         .accessibilityIdentifier("savedIndicator")
-        .help("Projects are written to disk after every change — there is nothing to save manually")
+        .help("Your project is saved after every change. There is nothing to save yourself.")
     }
 
     private var bodySplit: some View {
@@ -437,13 +449,14 @@ struct MainWindow: View {
             Text(appState.statusLabel)
                 .font(.caption)
                 .foregroundStyle(kind == .error ? DesignTokens.Text.error : DesignTokens.Text.secondary)
-                .lineLimit(1)
-                .truncationMode(.tail)
+                .lineLimit(3)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, DesignTokens.Spacing.m)
         .padding(.vertical, DesignTokens.Spacing.xs + DesignTokens.Spacing.xs / 2)
         .background(Capsule().fill(.regularMaterial))
-        .frame(maxWidth: DesignTokens.Size.similarityBar, alignment: .trailing)
+        .frame(maxWidth: Layout.statusPillMaxWidth, alignment: .trailing)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("statusPill")
         .help(appState.status)
@@ -468,13 +481,13 @@ private struct ProjectOptionsView: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.radioGroup)
-                .help("Overall look (Vision FeaturePrint) forgives small shifts; Exact pixels (SSIM) demands a near pixel-perfect match")
+                .help("“Overall look” forgives small shifts and changes. “Exact pixels” needs the screen to match your screenshot almost pixel for pixel.")
             }
             LabeledContent("Capture interval") {
                 HStack {
                     Slider(value: intervalBinding, in: 100...2000, step: 50)
                         .frame(width: DesignTokens.Size.similarityBar)
-                        .help("How often the screen is re-captured and compared — lower is more responsive but uses more CPU")
+                        .help("How often the app looks at the screen, in milliseconds. 500 ms means twice a second. A lower number reacts faster but uses more of your Mac’s power.")
                     Text("\(appState.settings.monitorIntervalMs) ms")
                         .monospacedDigit()
                         .foregroundStyle(DesignTokens.Text.secondary)
@@ -485,7 +498,7 @@ private struct ProjectOptionsView: View {
                 HStack {
                     Slider(value: thresholdBinding, in: 0.5...1.0, step: 0.05)
                         .frame(width: DesignTokens.Size.similarityBar)
-                        .help("Default similarity cutoff (50–100%) applied to new actions that don’t override it")
+                        .help("How strict new actions start out, from 50% to 100%. You can still change it for each action.")
                     Text("\(Int(appState.settings.threshold * 100))%")
                         .monospacedDigit()
                         .foregroundStyle(DesignTokens.Text.secondary)
@@ -496,7 +509,7 @@ private struct ProjectOptionsView: View {
                 HStack {
                     Slider(value: cooldownBinding, in: 100...10_000, step: 100)
                         .frame(width: DesignTokens.Size.similarityBar)
-                        .help("Pause after an action fires before the next match is acted on")
+                        .help("After a screen-match action fires, wait this long before it can fire again. An action can set its own wait.")
                     Text("\(appState.settings.cooldownMs) ms")
                         .monospacedDigit()
                         .foregroundStyle(DesignTokens.Text.secondary)
@@ -505,12 +518,12 @@ private struct ProjectOptionsView: View {
             }
             stopLimitRow("Stop after clicks", unit: "clicks", value: stopFiresBinding, defaultValue: 10, range: 1...100_000,
                          identifier: "stopAfterFires",
-                         help: "End the run automatically after this many actions have fired")
+                         help: "Stop on its own after this many actions have fired. A chain of follow-up actions counts as one.")
             stopLimitRow("Stop after time", unit: "seconds", value: stopSecondsBinding, defaultValue: 60, range: 1...86_400,
                          identifier: "stopAfterSeconds",
-                         help: "End the run automatically once it has been running this long")
+                         help: "Stop on its own after it has been running this many seconds")
             Toggle("Restore cursor after each click", isOn: backgroundBinding)
-                .help("Snap the cursor to the target, click, then put it back where it was — the mouse doesn’t visibly stay moved")
+                .help("The pointer jumps to the click spot, clicks, then returns to where it was, so your mouse does not seem to move")
             }
             .formStyle(.columns)
         }
@@ -533,12 +546,14 @@ private struct ProjectOptionsView: View {
                 set: { value.wrappedValue = $0 ? defaultValue : nil }
             ))
             .accessibilityIdentifier(identifier + "Toggle")
+            .help(help)
             Spacer()
             if let current = value.wrappedValue {
                 Stepper(value: Binding(get: { current }, set: { value.wrappedValue = $0 }), in: range) {
                     Text("\(current) \(unit)").monospacedDigit()
                 }
                 .accessibilityIdentifier(identifier + "Stepper")
+                .help("Make the limit larger or smaller")
             }
         }
         .help(help)

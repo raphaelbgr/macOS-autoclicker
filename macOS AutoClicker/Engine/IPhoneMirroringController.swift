@@ -6,8 +6,13 @@
 //  Ported from src/iphone_control.py.
 //
 //  Only used when the project target is .iphoneMirroring. All calls go
-//  through `osascript` via AppleEvent descriptors so they honor the
-//  NSAppleEventsUsageDescription entitlement.
+//  through NSAppleScript so they honor the NSAppleEventsUsageDescription
+//  entitlement.
+//
+//  The Mac App Store edition (compile flag MAS) is sandboxed and sends no
+//  Apple Events, so every AppleScript call is compiled out there. Capturing
+//  the iPhone Mirroring window and clicking into it still work, because
+//  those are plain capture and CGEvent clicks.
 //
 
 import AppKit
@@ -34,17 +39,45 @@ enum IPhoneMirroringController {
     /// Process name used for AppleScript targeting.
     static let processName = "iPhone Mirroring"
 
+    /// Bundle identifier of the iPhone Mirroring app.
+    static let bundleIdentifier = "com.apple.ScreenContinuity"
+
+    /// Whether the menu commands (Home, App Switcher, Spotlight, typing) work in
+    /// this build. False in the sandboxed Mac App Store edition.
+    static var isScriptingAvailable: Bool {
+        #if MAS
+        return false
+        #else
+        return true
+        #endif
+    }
+
     // MARK: - Public API
 
     /// Activate iPhone Mirroring (bring to front).
     @discardableResult
     static func activate() -> Bool {
-        runAppleScript("tell application \"\(processName)\" to activate")
+        #if MAS
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).first else {
+            return false
+        }
+        if #available(macOS 14.0, *) {
+            app.activate()
+            return true
+        }
+        return app.activate(options: [])
+        #else
+        return runAppleScript("tell application \"\(processName)\" to activate")
+        #endif
     }
 
     /// Trigger a View-menu command (Home / App Switcher / Spotlight).
+    /// Always false in the Mac App Store edition.
     @discardableResult
     static func sendCommand(_ command: IPhoneMirroringCommand) -> Bool {
+        #if MAS
+        return false
+        #else
         let script = """
         tell application "System Events"
             tell process "\(processName)"
@@ -53,12 +86,17 @@ enum IPhoneMirroringController {
         end tell
         """
         return runAppleScript(script)
+        #endif
     }
 
     /// Type text via iPhone Mirroring (used to launch an app via Spotlight).
     /// If `pressReturn` is true, sends Return at the end.
+    /// Always false in the Mac App Store edition.
     @discardableResult
     static func typeText(_ text: String, pressReturn: Bool = true) -> Bool {
+        #if MAS
+        return false
+        #else
         // Sanitize for AppleScript string literal: escape double quotes and backslashes.
         let escaped = text
             .replacingOccurrences(of: "\\", with: "\\\\")
@@ -68,10 +106,12 @@ enum IPhoneMirroringController {
             script += "\ntell application \"System Events\" to keystroke return"
         }
         return runAppleScript(script)
+        #endif
     }
 
     // MARK: - Internals
 
+    #if !MAS
     /// Run an AppleScript string and return true on success.
     /// Uses NSAppleScript (in-process, no fork to /usr/bin/osascript).
     @discardableResult
@@ -91,4 +131,5 @@ enum IPhoneMirroringController {
         appleScript?.executeAndReturnError(&errorInfo)
         return errorInfo == nil
     }
+    #endif
 }
